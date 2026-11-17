@@ -109,6 +109,14 @@ company domain to verify. Nothing in the app stores that Gmail password.
    string from step 3).
 6. Redeploy the site so the new variables load.
 
+Calendar invitations: the welcome and date-change emails are preceded by a
+real Google Calendar invitation (sent from the BNI Ignite account, with Yes /
+No buttons). A date change replaces the old invite and a cancellation removes
+it. This needs the script re-pasted from `apps-script/mail-relay.gs`, then
+Deploy -> Manage deployments -> pencil -> Version: **New version** -> Deploy,
+and approving the new Google Calendar permission. Until then the emails fall
+back to the Add to Google Calendar button and .ics file, so nothing breaks.
+
 Who is blind-copied: every visitor email except the day-before reminder
 goes BCC to derrick.mckenzie@kw.com, to every other owner or coordinator
 with a login, and to whoever registered the visitor (the caller, or an

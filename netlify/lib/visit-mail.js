@@ -208,12 +208,16 @@ function detailsText(reg) {
   ].join('\n');
 }
 
-function calendarBlockHtml(reg) {
+const INVITE_NOTE = 'A calendar invitation from BNI Ignite is arriving in a separate email. Click Yes to put the meeting on your calendar.';
+
+function calendarBlockHtml(reg, invited) {
+  if (invited) return P(esc(INVITE_NOTE));
   return `<p style="margin:0 0 8px;"><a href="${esc(googleCalendarUrl(reg.meeting_date))}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:11px 20px;border-radius:6px;">Add to Google Calendar</a></p>`
     + '<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#656b62;">Use Apple Calendar or Outlook instead? Open the calendar file (.ics) attached to this email.</p>';
 }
 
-function calendarBlockText(reg) {
+function calendarBlockText(reg, invited) {
+  if (invited) return INVITE_NOTE;
   return `Add to Google Calendar: ${googleCalendarUrl(reg.meeting_date)}\n(Apple Calendar or Outlook: open the attached .ics file.)`;
 }
 
@@ -245,7 +249,7 @@ function firstName(reg) {
 // Returns { subject, html, text, ics?, bcc } where bcc says whether the staff
 // are blind-copied (see bccRecipients for who). Reminders don't BCC anyone
 // (one per visitor would flood every inbox); everything else does.
-function buildEmail(kind, reg, nowMs) {
+function buildEmail(kind, reg, nowMs, invited) {
   const name = esc(firstName(reg));
 
   if (kind === 'welcome') {
@@ -255,7 +259,7 @@ function buildEmail(kind, reg, nowMs) {
       + P('Thank you for agreeing to visit BNI Ignite! We are excited to have you join us as our guest.')
       + H('Your visit')
       + detailsTableHtml(reg)
-      + calendarBlockHtml(reg)
+      + calendarBlockHtml(reg, invited)
       + questionsHtml()
       + H('What is BNI?')
       + P(esc(ABOUT_BNI))
@@ -268,7 +272,7 @@ function buildEmail(kind, reg, nowMs) {
       `Hi ${firstName(reg)},`, '',
       'Thank you for agreeing to visit BNI Ignite! We are excited to have you join us as our guest.', '',
       'YOUR VISIT', detailsText(reg), '',
-      calendarBlockText(reg), '',
+      calendarBlockText(reg, invited), '',
       questionsText(), '',
       'WHAT IS BNI?', ABOUT_BNI, '',
       'HOW THE MEETING WORKS', ...HOW_IT_WORKS.map((s) => `- ${s}`), '',
@@ -276,7 +280,7 @@ function buildEmail(kind, reg, nowMs) {
       'We look forward to meeting you!', '',
       signatureText(reg),
     ].join('\n');
-    return { subject, html, text, ics: buildIcs(reg, nowMs), bcc: true };
+    return { subject, html, text, ics: invited ? undefined : buildIcs(reg, nowMs), bcc: true };
   }
 
   if (kind === 'date_change') {
@@ -286,8 +290,8 @@ function buildEmail(kind, reg, nowMs) {
       P(`Hi ${name},`)
       + P(`Your visit to BNI Ignite has been moved${was ? ` from ${esc(was)}` : ''} to <strong>${esc(fmtLong(reg.meeting_date))}</strong>. Everything else stays the same.`)
       + detailsTableHtml(reg)
-      + calendarBlockHtml(reg)
-      + P('If you added the earlier date to your calendar, please remove it.')
+      + calendarBlockHtml(reg, invited)
+      + P(invited ? 'Your earlier calendar invitation has been replaced by the new one.' : 'If you added the earlier date to your calendar, please remove it.')
       + questionsHtml()
       + P('We look forward to meeting you!')
       + signatureHtml(reg));
@@ -295,13 +299,13 @@ function buildEmail(kind, reg, nowMs) {
       `Hi ${firstName(reg)},`, '',
       `Your visit to BNI Ignite has been moved${was ? ` from ${was}` : ''} to ${fmtLong(reg.meeting_date)}. Everything else stays the same.`, '',
       detailsText(reg), '',
-      calendarBlockText(reg), '',
-      'If you added the earlier date to your calendar, please remove it.', '',
+      calendarBlockText(reg, invited), '',
+      invited ? 'Your earlier calendar invitation has been replaced by the new one.' : 'If you added the earlier date to your calendar, please remove it.', '',
       questionsText(), '',
       'We look forward to meeting you!', '',
       signatureText(reg),
     ].join('\n');
-    return { subject, html, text, ics: buildIcs(reg, nowMs), bcc: true };
+    return { subject, html, text, ics: invited ? undefined : buildIcs(reg, nowMs), bcc: true };
   }
 
   if (kind === 'cancellation') {
@@ -468,10 +472,41 @@ async function bccRecipients(reg) {
     .slice(0, MAX_BCC);
 }
 
+// Asks the relay to invite the visitor to the meeting on Google Calendar (or
+// to remove their invite). Resolves to true only when the relay confirms; an
+// older relay without this feature answers "missing to or subject", which
+// counts as not done, so the email falls back to its calendar button + file.
+async function calendarInvite(reg, action, options) {
+  const payload = {
+    action,
+    guest: reg.email,
+    title: CAL_TITLE,
+    start: new Date(etToUtcMs(reg.meeting_date, MEETING.startHour, MEETING.startMinute)).toISOString(),
+    end: new Date(etToUtcMs(reg.meeting_date, MEETING.endHour, MEETING.endMinute)).toISOString(),
+    location: MEETING.address,
+    description: CAL_DETAILS,
+  };
+  const before = options && options.previousDate;
+  if (before && before !== reg.meeting_date) {
+    payload.removeStart = new Date(etToUtcMs(before, MEETING.startHour, MEETING.startMinute)).toISOString();
+    payload.removeEnd = new Date(etToUtcMs(before, MEETING.endHour, MEETING.endMinute)).toISOString();
+  }
+  const result = await sendViaRelay({ calendar: payload }, { timeoutMs: options && options.timeoutMs });
+  return result.ok;
+}
+
 // Builds, sends, and logs one email for a registration. Returns { ok, error? }.
+// A welcome or date-change email first sends the Google Calendar invitation;
+// a cancellation removes it. The calendar never blocks the email.
 async function deliver(reg, kind, options) {
   const opts = options || {};
-  const email = buildEmail(kind, reg);
+  let invited = false;
+  if (kind === 'welcome' || kind === 'date_change') {
+    invited = await calendarInvite(reg, 'invite', { timeoutMs: opts.timeoutMs, previousDate: reg.previous_meeting_date });
+  } else if (kind === 'cancellation') {
+    await calendarInvite(reg, 'cancel', { timeoutMs: opts.timeoutMs, previousDate: null });
+  }
+  const email = buildEmail(kind, reg, undefined, invited);
   const message = {
     to: reg.email,
     name: MEETING.fromName,
