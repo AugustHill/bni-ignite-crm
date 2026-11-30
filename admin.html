@@ -912,6 +912,30 @@
           <p class="error-msg edit-error" data-error="${c.id}"></p>
           <p class="hint" style="margin:14px 0 6px;"><strong>Visitor registration</strong></p>
           <div class="visit-box" data-visit="${c.id}"><p class="hint">Loading…</p></div>
+          <p class="hint" style="margin:14px 0 6px;"><strong>Log a call</strong></p>
+          <form class="admin-log-form" data-contact="${c.id}">
+            <div class="form-group">
+              <label>Outcome</label>
+              <select class="alf-outcome" required>
+                <option value="" disabled selected>Choose an outcome…</option>
+                ${Object.entries(OUTCOME_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>When did this happen?</label>
+              <input type="datetime-local" class="alf-when" value="${toLocalDatetimeValue(new Date().toISOString())}">
+            </div>
+            <div class="form-group">
+              <label>Notes</label>
+              <textarea class="alf-notes" rows="2" placeholder="Anything worth remembering about this call"></textarea>
+            </div>
+            <div class="form-group">
+              <label>Follow-up date (optional)</label>
+              <input type="date" class="alf-followup" value="${c.follow_up_date || ''}">
+            </div>
+            <button type="submit" class="btn btn--primary btn--sm">Save Call</button>
+            <p class="error-msg alf-error"></p>
+          </form>
           <div class="call-history" data-history="${c.id}"><p class="hint">Loading call history…</p></div>
         </td>
       </tr>
@@ -973,6 +997,49 @@
 
     tbody.querySelectorAll('.edit-field').forEach((el) => {
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'blur', () => saveEditField(el));
+    });
+
+    // An admin logs a call the same way a caller does. The database's
+    // call-outcome trigger then updates the contact's Status / DNC /
+    // follow-up date, so this re-reads the contact afterwards.
+    tbody.querySelectorAll('.admin-log-form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const contactId = form.dataset.contact;
+        const errEl = form.querySelector('.alf-error');
+        const outcome = form.querySelector('.alf-outcome').value;
+        const whenVal = form.querySelector('.alf-when').value;
+        errEl.textContent = '';
+        if (!whenVal) { errEl.textContent = 'Set when this call happened.'; return; }
+
+        const { error } = await client.from('call_logs').insert({
+          contact_id: contactId,
+          caller_id: profile.id,
+          outcome,
+          notes: form.querySelector('.alf-notes').value.trim() || null,
+          follow_up_date: form.querySelector('.alf-followup').value || null,
+          called_at: new Date(whenVal).toISOString(),
+        });
+        if (error) { errEl.textContent = error.message; return; }
+
+        const c = currentContacts.find((x) => x.id === contactId);
+        logActivity(client, profile.id, 'call_logged', contactId, c ? contactDisplayName(c) : null, OUTCOME_LABELS[outcome] || outcome);
+
+        const { data: fresh } = await client.from('contacts')
+          .select('status, dnc, follow_up_date, last_contacted_at').eq('id', contactId).maybeSingle();
+        if (fresh && c) {
+          Object.assign(c, fresh);
+          refreshRowDisplay(contactId);
+          const statusSel = tbody.querySelector(`.edit-field[data-id="${contactId}"][data-field="status"]`);
+          if (statusSel) statusSel.value = c.status;
+        }
+        form.querySelector('.alf-outcome').value = '';
+        form.querySelector('.alf-notes').value = '';
+        form.querySelector('.alf-when').value = toLocalDatetimeValue(new Date().toISOString());
+        form.querySelector('.alf-followup').value = (fresh && fresh.follow_up_date) || '';
+        loadCallHistory(contactId, tbody.querySelector(`.call-history[data-history="${contactId}"]`));
+        loadDashboard();
+      });
     });
 
     tbody.querySelectorAll('.view-toggle').forEach((btn) => {
