@@ -851,6 +851,7 @@
         <td style="white-space:nowrap;">${new Date(c.created_at).toLocaleDateString()}</td>
         <td style="white-space:nowrap;">${c.last_contacted_at ? new Date(c.last_contacted_at).toLocaleDateString() : 'Never'}</td>
         <td style="white-space:nowrap;">
+          ${c.dnc ? '' : `<button type="button" class="btn btn--primary btn--sm meeting-invite-btn" data-id="${c.id}">Invite</button>`}
           <button type="button" class="btn btn--outline btn--sm view-toggle" data-id="${c.id}">Edit</button>
           ${c.email ? `<button type="button" class="btn btn--outline btn--sm email-invite-btn" data-id="${c.id}">Email</button>` : ''}
           <button type="button" class="btn btn--danger btn--sm delete-contact" data-id="${c.id}" data-name="${contactDisplayName(c)}">Delete</button>
@@ -1052,6 +1053,25 @@
           loadCallHistory(btn.dataset.id, row.querySelector('.call-history'));
           loadContactVisit(btn.dataset.id);
         }
+      });
+    });
+
+    // Invite = the same Register Visitor popup as inside the Edit panel: pick a
+    // Wednesday, confirm their details, and the welcome email and calendar
+    // invite go out.
+    tbody.querySelectorAll('.meeting-invite-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const contact = currentContacts.find((x) => x.id === btn.dataset.id);
+        if (!contact) return;
+        btn.disabled = true;
+        const { data: active } = await client.from('visit_registrations')
+          .select('meeting_date').eq('contact_id', contact.id).eq('status', 'registered').limit(1);
+        btn.disabled = false;
+        if (active && active.length) {
+          Visits.toast(`Already invited for ${Visits.fmtDate(active[0].meeting_date)}. Click Edit to change or cancel it.`, 'error');
+          return;
+        }
+        Visits.register({ client, profile, contact, callers, seats: seatData, onChanged: () => { visitsChanged(); loadContacts(); } });
       });
     });
 
