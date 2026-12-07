@@ -28,6 +28,11 @@
   .contacts-table tbody tr[data-row] { cursor: pointer; }
   .contacts-table tbody tr[data-row]:hover { background: var(--color-bg-alt); }
   .contacts-table .badge { font-size: 0.68rem; padding: 2px 8px; }
+  /* One long phone or text value must never stretch the table, and the
+     Invite / Edit / Delete buttons stay pinned to the right edge. */
+  .phone-cell { min-width: 108px; max-width: 150px; overflow-wrap: anywhere; }
+  #contacts-tbody tr[data-row] td:last-child { position: sticky; right: 0; background: var(--color-card); box-shadow: -6px 0 8px -6px rgba(0,0,0,0.18); }
+  #contacts-tbody tr[data-row]:hover td:last-child { background: var(--color-bg-alt); }
   .temperature-select { min-width: 78px; }
   .status-select { min-width: 145px; }
   .progress-wrap { margin-top: 10px; }
@@ -844,7 +849,7 @@
           ${seatBadgeHtml(c)}
         </td>
         <td>${c.business_name ? (c.contact_name || '') : ''}</td>
-        <td style="white-space:nowrap;"><a href="tel:${c.phone}">${c.phone}</a></td>
+        <td><div class="phone-cell"><a href="tel:${c.phone}">${c.phone}</a></div></td>
         <td>${c.industry || ''}</td>
         <td><span class="badge badge--${c.lead_temperature}">${TEMPERATURE_LABELS[c.lead_temperature] || c.lead_temperature}</span></td>
         <td><span class="badge badge--status-${c.status}">${STATUS_LABELS[c.status] || c.status}</span></td>
@@ -953,7 +958,7 @@
       const cells = row.children;
       cells[2].innerHTML = `${contactDisplayName(c)}${c.dnc ? ' <span class="badge badge--dnc">DNC</span>' : ''}${tagBadgesHtml(c.id)}`;
       cells[3].textContent = c.business_name ? (c.contact_name || '') : '';
-      cells[4].innerHTML = `<a href="tel:${c.phone}">${c.phone}</a>`;
+      cells[4].innerHTML = `<div class="phone-cell"><a href="tel:${c.phone}">${c.phone}</a></div>`;
       cells[5].textContent = c.industry || '';
       cells[6].innerHTML = `<span class="badge badge--${c.lead_temperature}">${TEMPERATURE_LABELS[c.lead_temperature] || c.lead_temperature}</span>`;
       cells[7].innerHTML = `<span class="badge badge--status-${c.status}">${STATUS_LABELS[c.status] || c.status}</span>`;
