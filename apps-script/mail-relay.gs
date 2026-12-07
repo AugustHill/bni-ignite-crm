@@ -104,3 +104,9 @@ function reply_(obj) {
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+// Run once by hand from the editor to grant the Calendar permission, before
+// deploying a new version.
+function authorizeCalendar() {
+  CalendarApp.getDefaultCalendar().getName();
+}
