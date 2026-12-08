@@ -15,7 +15,7 @@ const MEETING = {
   endLabel: '9:00 AM',
   arriveLabel: '7:15 AM',
   address: 'Keller Williams Realty, 30522 US Highway 19 North, Suite 107, Palm Harbor, Florida 34684',
-  textNumber: '440-752-9616',
+  textNumber: '727-732-3301',
   fromName: 'BNI Ignite',
   replyTo: 'derrick.mckenzie@kw.com',
   bcc: 'derrick.mckenzie@kw.com',
