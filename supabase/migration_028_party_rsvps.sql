@@ -7,7 +7,7 @@
 --
 -- One RSVP per email address (unique email, stored lowercase). Sending the
 -- form again with the same email updates that RSVP instead of adding a second.
--- Run this once in the Supabase SQL Editor.
+-- Safe to run more than once. Run it in the Supabase SQL Editor.
 
 create table if not exists party_rsvps (
   id uuid primary key default gen_random_uuid(),
@@ -22,10 +22,12 @@ create table if not exists party_rsvps (
 
 alter table party_rsvps enable row level security;
 
+drop policy if exists "coordinators read party rsvps" on party_rsvps;
 create policy "coordinators read party rsvps"
   on party_rsvps for select
   to authenticated using (is_coordinator());
 
+drop policy if exists "coordinators delete party rsvps" on party_rsvps;
 create policy "coordinators delete party rsvps"
   on party_rsvps for delete
   to authenticated using (is_coordinator());

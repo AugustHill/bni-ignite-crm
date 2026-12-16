@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RSVP: BNI Ignite Holiday Party | January 14, 2027</title>
 <meta name="description" content="RSVP for the BNI Ignite Holiday Party and White Elephant Gift Exchange, January 14, 2027, 6:00 to 8:00 PM at the Lucky Dill in Palm Harbor.">
+<meta property="og:title" content="BNI Ignite Holiday Party: RSVP">
+<meta property="og:description" content="White Elephant Gift Exchange. January 14, 2027, 6 to 8 PM at the Lucky Dill in Palm Harbor. Bring your family and friends!">
+<meta property="og:image" content="https://bniignite.netlify.app/party-flyer.webp">
+<meta property="og:url" content="https://bniignite.netlify.app/party">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
     --red: #a50f2b;
@@ -32,6 +37,8 @@
   .perks { list-style: none; margin: 0 0 22px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 10px; }
   .perks li { padding: 4px 0 4px 26px; position: relative; font-size: 0.98rem; }
   .perks li::before { content: "\2605"; position: absolute; left: 0; color: var(--gold); }
+  .sr { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .flyer { display: block; width: 100%; height: auto; border-radius: 12px; margin: 0 0 18px; box-shadow: 0 4px 16px rgba(90, 50, 20, 0.15); }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 4px 16px rgba(90, 50, 20, 0.08); }
   .card h2 { margin: 0 0 4px; font-size: 1.25rem; }
   .card .lead { margin: 0 0 18px; color: var(--muted); font-size: 0.95rem; }
@@ -60,12 +67,8 @@
 <body>
 <div class="topbar"></div>
 <div class="wrap">
-  <p class="brand">BNI IGNITE</p>
-  <div class="brand-rule" aria-hidden="true">&#9830;</div>
-  <h1>Holiday Party</h1>
-  <div class="ribbon">White Elephant Gift Exchange</div>
-  <p class="facts"><span>January 14, 2027</span><span class="sep">|</span><span>6:00 to 8:00 PM</span></p>
-  <p class="place">Lucky Dill &bull; Palm Harbor</p>
+  <h1 class="sr">BNI Ignite Holiday Party: White Elephant Gift Exchange, January 14, 2027, 6 to 8 PM, Lucky Dill, Palm Harbor</h1>
+  <img class="flyer" src="party-flyer.webp" width="1122" height="1402" alt="BNI Ignite Holiday Party flyer. White Elephant Gift Exchange. January 14, 2027, 6 to 8 PM at the Lucky Dill in Palm Harbor. Bring your family and friends! RSVP at bniignite.netlify.app/party.">
 
   <ul class="perks">
     <li><strong>Food provided</strong></li>
