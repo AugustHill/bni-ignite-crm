@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RSVP: BNI Ignite Holiday Party | January 14, 2027</title>
-<meta name="description" content="RSVP for the BNI Ignite Holiday Party and White Elephant Gift Exchange, January 14, 2027 at 5:30 PM at the Lucky Dill in Palm Harbor.">
+<meta name="description" content="RSVP for the BNI Ignite Holiday Party and White Elephant Gift Exchange, January 14, 2027, 6:00 to 8:00 PM at the Lucky Dill in Palm Harbor.">
 <style>
   :root {
     --red: #a50f2b;
@@ -61,7 +61,7 @@
   <div class="brand-rule" aria-hidden="true">&#9830;</div>
   <h1>Holiday Party</h1>
   <div class="ribbon">White Elephant Gift Exchange</div>
-  <p class="facts"><span>January 14, 2027</span><span class="sep">|</span><span>5:30 PM</span></p>
+  <p class="facts"><span>January 14, 2027</span><span class="sep">|</span><span>6:00 to 8:00 PM</span></p>
   <p class="place">Lucky Dill &bull; Palm Harbor</p>
 
   <div class="card" id="card">
@@ -124,7 +124,7 @@
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const CAL_URL = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
       + '&text=' + encodeURIComponent('BNI Ignite Holiday Party: White Elephant Gift Exchange')
-      + '&dates=20270114T173000/20270114T193000'
+      + '&dates=20270114T180000/20270114T200000'
       + '&ctz=' + encodeURIComponent('America/New_York')
       + '&details=' + encodeURIComponent('BNI Ignite holiday party with a white elephant gift exchange. Bring your family and friends!')
       + '&location=' + encodeURIComponent('Lucky Dill, Palm Harbor, FL');
@@ -162,7 +162,7 @@
           <h2>${result.updated ? 'RSVP updated' : "You're on the list"}, ${first}!</h2>
           <p>${result.emailed ? 'We sent a confirmation to <strong>' + esc(data.email) + '</strong>.' : "We saved your RSVP. (The confirmation email didn't go out, but you're still on the list.)"}</p>
           <div class="detail">
-            <div><strong>When:</strong> Thursday, January 14, 2027 at 5:30 PM</div>
+            <div><strong>When:</strong> Thursday, January 14, 2027, 6:00 to 8:00 PM</div>
             <div><strong>Where:</strong> Lucky Dill, Palm Harbor</div>
             <div><strong>Coming:</strong> ${people}</div>
           </div>

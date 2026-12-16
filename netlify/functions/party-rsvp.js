@@ -13,11 +13,11 @@ const PARTY = {
   subtitle: 'White Elephant Gift Exchange',
   date: '2027-01-14',
   dateLabel: 'Thursday, January 14, 2027',
-  startHour: 17,
-  startMinute: 30,
-  endHour: 19,
-  endMinute: 30,
-  timeLabel: '5:30 PM',
+  startHour: 18,
+  startMinute: 0,
+  endHour: 20,
+  endMinute: 0,
+  timeLabel: '6:00 to 8:00 PM',
   place: 'Lucky Dill, Palm Harbor, FL',
 };
 
@@ -101,7 +101,7 @@ function buildConfirmation(rsvp, updated) {
   const people = rsvp.guests === 1 ? 'just you' : `${rsvp.guests} people, including you`;
   const subject = `You're on the list: BNI Ignite Holiday Party, January 14`;
   const rows = [
-    ['When', `${PARTY.dateLabel} at ${PARTY.timeLabel}`],
+    ['When', `${PARTY.dateLabel}, ${PARTY.timeLabel}`],
     ['Where', PARTY.place],
     ['Coming', people],
     ['What', 'White elephant gift exchange'],
@@ -109,7 +109,7 @@ function buildConfirmation(rsvp, updated) {
   const table = rows.map(([k, v]) => `<tr><td style="padding:9px 12px;font-size:14px;font-weight:bold;color:#7a1020;width:80px;vertical-align:top;border-bottom:1px solid #f0e4d4;">${esc(k)}</td><td style="padding:9px 12px;font-size:14px;color:#1a1d1a;border-bottom:1px solid #f0e4d4;">${esc(v)}</td></tr>`).join('');
   const html = `<!doctype html>
 <html><body style="margin:0;padding:0;background:#f6f1e8;font-family:Arial,Helvetica,sans-serif;">
-<span style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(`${PARTY.dateLabel} at ${PARTY.timeLabel}, ${PARTY.place}`)}</span>
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(`${PARTY.dateLabel}, ${PARTY.timeLabel}, ${PARTY.place}`)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e8;padding:24px 0;"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e6dccb;">
 <tr><td style="background:#a50f2b;padding:22px 28px;color:#ffffff;font-size:22px;font-weight:bold;">BNI Ignite Holiday Party</td></tr>
@@ -129,7 +129,7 @@ function buildConfirmation(rsvp, updated) {
     '',
     `${updated ? 'We updated your RSVP.' : "You're on the list."} Here are the details:`,
     '',
-    `When: ${PARTY.dateLabel} at ${PARTY.timeLabel}`,
+    `When: ${PARTY.dateLabel}, ${PARTY.timeLabel}`,
     `Where: ${PARTY.place}`,
     `Coming: ${people}`,
     'What: White elephant gift exchange',
