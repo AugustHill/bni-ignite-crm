@@ -82,6 +82,7 @@
     <button class="tab-btn" data-tab="team">Team</button>
     <button class="tab-btn" data-tab="activity">Activity</button>
     <button class="tab-btn" data-tab="vote" id="vote-tab-btn" style="display:none;">Profession Vote</button>
+    <button class="tab-btn" data-tab="party">Party RSVPs</button>
   </div>
 
   <div class="tab-panel is-active" data-panel="dashboard">
@@ -345,6 +346,20 @@
     <div id="vote-root"><p class="empty-state">Loading…</p></div>
   </div>
 
+  <div class="tab-panel" data-panel="party">
+    <div class="card">
+      <h2>Holiday Party RSVPs</h2>
+      <p class="hint" style="margin-top:-6px;">Everyone who RSVPed at bniignite.netlify.app/party for the January 14, 2027 party at the Lucky Dill. Newest first.</p>
+      <p id="party-summary" style="font-weight:600;"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>People</th><th>Note</th><th>RSVP'd</th><th></th></tr></thead>
+          <tbody id="party-tbody"><tr><td colspan="7" class="empty-state">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div class="tab-panel" data-panel="activity">
     <div class="card">
       <h2>Caller Activity</h2>
@@ -495,6 +510,7 @@
       if (btn.dataset.tab === 'dashboard') { loadDashboard(); loadOpenCategories(); }
       if (btn.dataset.tab === 'contacts') loadContacts();
       if (btn.dataset.tab === 'dnc') loadDNC();
+      if (btn.dataset.tab === 'party') loadParty();
       if (btn.dataset.tab === 'hours') loadHoursPay();
       if (btn.dataset.tab === 'team') loadTeam();
       if (btn.dataset.tab === 'activity') loadActivity();
@@ -1747,6 +1763,43 @@
   }
 
   // ---------- DNC ----------
+  async function loadParty() {
+    const tbody = document.getElementById('party-tbody');
+    const summary = document.getElementById('party-summary');
+    const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const { data, error } = await client.from('party_rsvps').select('*').order('created_at', { ascending: false });
+    if (error) {
+      summary.textContent = '';
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Couldn't load: ${h(error.message)}. If this says the table doesn't exist, run supabase/migration_028_party_rsvps.sql in the Supabase SQL Editor.</td></tr>`;
+      return;
+    }
+    const people = data.reduce((sum, r) => sum + (r.guests || 0), 0);
+    summary.textContent = data.length ? `${data.length} RSVP${data.length === 1 ? '' : 's'}, ${people} ${people === 1 ? 'person' : 'people'} coming.` : '';
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No RSVPs yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map((r) => `
+      <tr>
+        <td>${h(r.name)}</td>
+        <td><a href="mailto:${h(r.email)}">${h(r.email)}</a></td>
+        <td>${h(r.phone)}</td>
+        <td>${h(r.guests)}</td>
+        <td>${h(r.notes)}</td>
+        <td>${new Date(r.created_at).toLocaleDateString()}</td>
+        <td><button type="button" class="btn btn--outline btn--sm party-del" data-id="${h(r.id)}" data-name="${h(r.name)}">Remove</button></td>
+      </tr>
+    `).join('');
+    tbody.querySelectorAll('.party-del').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm(`Remove the RSVP from ${btn.dataset.name}?`)) return;
+        const { error: delError } = await client.from('party_rsvps').delete().eq('id', btn.dataset.id);
+        if (delError) { alert(`Couldn't remove it: ${delError.message}`); return; }
+        loadParty();
+      });
+    });
+  }
+
   async function loadDNC() {
     const tbody = document.getElementById('dnc-tbody');
     const { data, error } = await client.from('contacts').select('*').eq('dnc', true).order('dnc_at', { ascending: false });

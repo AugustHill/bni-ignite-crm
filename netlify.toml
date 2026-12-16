@@ -11,3 +11,9 @@
 # 14:00 UTC on Tuesdays is 10:00 AM Eastern in summer, 9:00 AM in winter.
 [functions."visit-reminders"]
   schedule = "0 14 * * 2"
+
+# Short link for the holiday party RSVP page (bniignite.netlify.app/party).
+[[redirects]]
+  from = "/party"
+  to = "/party.html"
+  status = 200
