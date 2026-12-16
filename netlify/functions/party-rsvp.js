@@ -104,7 +104,8 @@ function buildConfirmation(rsvp, updated) {
     ['When', `${PARTY.dateLabel}, ${PARTY.timeLabel}`],
     ['Where', PARTY.place],
     ['Coming', people],
-    ['What', 'White elephant gift exchange'],
+    ['Food', 'Provided, plus one complimentary beverage ticket for each person'],
+    ['Gift', 'Bring a white elephant gift, $30 or less'],
   ];
   const table = rows.map(([k, v]) => `<tr><td style="padding:9px 12px;font-size:14px;font-weight:bold;color:#7a1020;width:80px;vertical-align:top;border-bottom:1px solid #f0e4d4;">${esc(k)}</td><td style="padding:9px 12px;font-size:14px;color:#1a1d1a;border-bottom:1px solid #f0e4d4;">${esc(v)}</td></tr>`).join('');
   const html = `<!doctype html>
@@ -132,7 +133,8 @@ function buildConfirmation(rsvp, updated) {
     `When: ${PARTY.dateLabel}, ${PARTY.timeLabel}`,
     `Where: ${PARTY.place}`,
     `Coming: ${people}`,
-    'What: White elephant gift exchange',
+    'Food: Provided, plus one complimentary beverage ticket for each person',
+    'Gift: Bring a white elephant gift, $30 or less',
     '',
     `Add to Google Calendar: ${googleCalendarUrl()}`,
     '(Apple Calendar or Outlook: open the attached .ics file.)',

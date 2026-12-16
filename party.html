@@ -29,6 +29,9 @@
   .facts span { white-space: nowrap; }
   .facts .sep { color: var(--gold); margin: 0 6px; }
   .place { text-align: center; color: var(--green); font-weight: 700; font-size: 1.1rem; margin: 0 0 22px; }
+  .perks { list-style: none; margin: 0 0 22px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 10px; }
+  .perks li { padding: 4px 0 4px 26px; position: relative; font-size: 0.98rem; }
+  .perks li::before { content: "\2605"; position: absolute; left: 0; color: var(--gold); }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 4px 16px rgba(90, 50, 20, 0.08); }
   .card h2 { margin: 0 0 4px; font-size: 1.25rem; }
   .card .lead { margin: 0 0 18px; color: var(--muted); font-size: 0.95rem; }
@@ -63,6 +66,12 @@
   <div class="ribbon">White Elephant Gift Exchange</div>
   <p class="facts"><span>January 14, 2027</span><span class="sep">|</span><span>6:00 to 8:00 PM</span></p>
   <p class="place">Lucky Dill &bull; Palm Harbor</p>
+
+  <ul class="perks">
+    <li><strong>Food provided</strong></li>
+    <li>Everyone gets <strong>one complimentary beverage ticket</strong></li>
+    <li>White elephant gift: <strong>$30 or less</strong></li>
+  </ul>
 
   <div class="card" id="card">
     <div id="form-view">
@@ -165,6 +174,8 @@
             <div><strong>When:</strong> Thursday, January 14, 2027, 6:00 to 8:00 PM</div>
             <div><strong>Where:</strong> Lucky Dill, Palm Harbor</div>
             <div><strong>Coming:</strong> ${people}</div>
+            <div><strong>Food:</strong> Provided, plus one complimentary beverage ticket each</div>
+            <div><strong>Gift:</strong> White elephant gift, $30 or less</div>
           </div>
           <a class="cal" href="${esc(CAL_URL)}" target="_blank" rel="noopener">Add to Google Calendar</a>`;
         formView.hidden = true;
