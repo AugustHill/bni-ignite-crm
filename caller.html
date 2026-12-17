@@ -294,10 +294,11 @@
   }
 
   async function loadStats() {
-    const { data, error } = await client
+    const { data, error } = await fetchAllRows(() => client
       .from('call_logs')
       .select('outcome, called_at')
-      .eq('caller_id', profile.id);
+      .eq('caller_id', profile.id)
+      .order('id'));
     if (error || !data) return;
 
     const today = startOfToday();
@@ -766,13 +767,14 @@
 
   async function loadQueue() {
     const [{ data, error }] = await Promise.all([
-      client
+      fetchAllRows(() => client
         .from('contacts')
         .select('*')
         .eq('assigned_to', profile.id)
         .eq('dnc', false)
         .not('status', 'in', '(joined_bni,not_interested)')
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })),
       refreshTagsData(),
       refreshVisitData(),
     ]);
@@ -796,14 +798,15 @@
   async function loadFollowUpPool() {
     const followupContainer = document.getElementById('followup-container');
     const [{ data, error }] = await Promise.all([
-      client
+      fetchAllRows(() => client
         .from('contacts')
         .select('*')
         .eq('assigned_to', profile.id)
         .eq('dnc', false)
         .not('status', 'in', '(joined_bni,not_interested)')
         .not('follow_up_date', 'is', null)
-        .order('follow_up_date', { ascending: true }),
+        .order('follow_up_date', { ascending: true })
+        .order('id', { ascending: true })),
       refreshTagsData(),
       refreshVisitData(),
     ]);

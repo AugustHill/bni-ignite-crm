@@ -60,6 +60,23 @@ async function logout() {
   window.location.href = 'index.html';
 }
 
+// Reads every row a query matches, one page of 1000 at a time, so a long list
+// is never cut off at the database's per-request row limit. Pass a function
+// that builds a FRESH query each call, and put a stable order on it (end with
+// .order('id')) so pages don't overlap or skip. Resolves like a normal query:
+// { data, error }.
+async function fetchAllRows(makeQuery) {
+  const pageSize = 1000;
+  let all = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await makeQuery().range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    all = all.concat(data || []);
+    if (!data || data.length < pageSize) break;
+  }
+  return { data: all, error: null };
+}
+
 // Normalizes a US phone number to xxx-xxx-xxxx. Strips a leading "1"
 // country code if present. Anything that doesn't reduce to exactly 10
 // digits (an extension, a foreign number, a partial entry) is left

@@ -544,9 +544,9 @@
     const fourWeeksAgo = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
     const [{ data: goal }, { data: contacts }, { data: logs }, { data: hours }, memberResult, recentResult] = await Promise.all([
       client.from('gps_goal').select('*').eq('id', 1).maybeSingle(),
-      client.from('contacts').select('status'),
-      client.from('call_logs').select('outcome'),
-      client.from('hours_log').select('hours'),
+      fetchAllRows(() => client.from('contacts').select('status').order('id')),
+      fetchAllRows(() => client.from('call_logs').select('outcome').order('id')),
+      fetchAllRows(() => client.from('hours_log').select('hours').order('id')),
       client.from('vote_members').select('id', { count: 'exact', head: true }),
       client.from('visit_registrations').select('id').eq('status', 'attended').gte('meeting_date', fourWeeksAgo),
     ]);
@@ -741,7 +741,7 @@
   async function loadContacts() {
     const tbody = document.getElementById('contacts-tbody');
     const [contactsResult] = await Promise.all([
-      client.from('contacts').select('*, creator:profiles!created_by(full_name), assignee:profiles!assigned_to(full_name)'),
+      fetchAllRows(() => client.from('contacts').select('*, creator:profiles!created_by(full_name), assignee:profiles!assigned_to(full_name)').order('id')),
       refreshTagsData(),
     ]);
     const { data, error } = contactsResult;
