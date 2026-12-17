@@ -214,6 +214,14 @@
           <label for="contacts-search">Search Business</label>
           <input type="text" id="contacts-search" placeholder="Start typing a business name…">
         </div>
+        <div class="form-group">
+          <label for="contacts-industry-filter">Industry</label>
+          <select id="contacts-industry-filter"><option value="">All Industries</option></select>
+        </div>
+        <div class="form-group">
+          <label for="contacts-status-filter">Status</label>
+          <select id="contacts-status-filter"><option value="">All Statuses</option></select>
+        </div>
         <div class="form-group" style="flex:1;">
           <label>Filter by Tag</label>
           <div id="contacts-tag-filter"></div>
@@ -223,6 +231,7 @@
         <button type="button" class="btn btn--outline btn--sm" id="export-csv-btn">Export CSV</button>
         <button type="button" class="btn btn--danger btn--sm" id="delete-selected-btn" disabled>Delete Selected</button>
         <span class="hint" id="selected-count"></span>
+        <span class="hint" id="contacts-showing" style="margin-left:12px;"></span>
       </div>
       <div class="table-wrap">
         <table class="contacts-table">
@@ -429,6 +438,31 @@
   let contactsSortDirection = 'desc';
   let contactsSearchQuery = '';
   let contactsTagFilter = new Set();
+  let contactsIndustryFilter = '';
+  let contactsStatusFilter = '';
+  const NO_INDUSTRY = '__none__';
+
+  // Fills the Status dropdown once, and rebuilds the Industry dropdown from the
+  // contacts just loaded (keeping the current pick if it still exists).
+  function populateContactFilters() {
+    const statusSel = document.getElementById('contacts-status-filter');
+    if (statusSel.options.length <= 1) {
+      statusSel.innerHTML = '<option value="">All Statuses</option>'
+        + Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    }
+    statusSel.value = contactsStatusFilter;
+
+    const industrySel = document.getElementById('contacts-industry-filter');
+    const industries = [...new Set(currentContacts.map((c) => (c.industry || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+    industrySel.innerHTML = '<option value="">All Industries</option>'
+      + industries.map((i) => `<option value="${escapeAttr(i)}">${i}</option>`).join('')
+      + (currentContacts.some((c) => !(c.industry || '').trim()) ? `<option value="${NO_INDUSTRY}">(No industry)</option>` : '');
+    if (industries.includes(contactsIndustryFilter) || contactsIndustryFilter === NO_INDUSTRY) industrySel.value = contactsIndustryFilter;
+    else contactsIndustryFilter = '';
+  }
+  document.getElementById('contacts-industry-filter').addEventListener('change', (e) => { contactsIndustryFilter = e.target.value; renderContactsTable(); });
+  document.getElementById('contacts-status-filter').addEventListener('change', (e) => { contactsStatusFilter = e.target.value; renderContactsTable(); });
 
   document.getElementById('contacts-search').addEventListener('input', (e) => {
     contactsSearchQuery = e.target.value.trim().toLowerCase();
@@ -751,6 +785,7 @@
     }
     currentContacts = data;
     computeContactSequence();
+    populateContactFilters();
     renderContactsTable();
     renderTagsManager();
     renderContactsTagFilter();
@@ -840,6 +875,12 @@
     if (contactsSearchQuery) {
       filtered = filtered.filter((c) => (c.business_name || '').toLowerCase().includes(contactsSearchQuery));
     }
+    if (contactsIndustryFilter) {
+      filtered = filtered.filter((c) => (contactsIndustryFilter === NO_INDUSTRY ? !(c.industry || '').trim() : (c.industry || '').trim() === contactsIndustryFilter));
+    }
+    if (contactsStatusFilter) {
+      filtered = filtered.filter((c) => c.status === contactsStatusFilter);
+    }
     if (contactsTagFilter.size) {
       filtered = filtered.filter((c) => {
         const tagIds = contactTagMap.get(c.id);
@@ -847,11 +888,14 @@
       });
     }
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="11" class="empty-state">No contacts match your search or tag filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" class="empty-state">No contacts match your search or filters.</td></tr>';
       return;
     }
 
     const data = sortContactsArray(filtered);
+    document.getElementById('contacts-showing').textContent = filtered.length === currentContacts.length
+      ? `Showing all ${currentContacts.length} contacts`
+      : `Showing ${filtered.length} of ${currentContacts.length} contacts`;
     const statusOpts = (selected) => Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${l}</option>`).join('');
     const tagPickerHtml = (c) => allTags.map((t) => `<span class="badge tag-toggle ${tagBadgeClass(t.name)} ${(contactTagMap.get(c.id) || new Set()).has(t.id) ? 'is-active' : ''}" data-tag-id="${t.id}">${t.name}</span>`).join('');
 

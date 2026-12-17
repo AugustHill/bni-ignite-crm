@@ -135,6 +135,10 @@
           <select id="queue-industry-filter"><option value="">All Industries</option></select>
         </div>
         <div class="form-group">
+          <label for="queue-status-filter">Status</label>
+          <select id="queue-status-filter"><option value="">All Statuses</option></select>
+        </div>
+        <div class="form-group">
           <label for="queue-sort">Sort by</label>
           <select id="queue-sort">
             <option value="seats">Open seats first</option>
@@ -692,11 +696,20 @@
     return arr;
   }
 
+  function populateStatusFilter() {
+    const sel = document.getElementById('queue-status-filter');
+    if (sel.options.length > 1) return;
+    sel.innerHTML = '<option value="">All Statuses</option>'
+      + Object.entries(STATUS_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  }
+
   function applyQueueFilterSort() {
     const industry = document.getElementById('queue-industry-filter').value;
+    const status = document.getElementById('queue-status-filter').value;
     const sortMode = document.getElementById('queue-sort').value;
     let data = queueRawData;
     if (industry) data = data.filter((c) => c.industry === industry);
+    if (status) data = data.filter((c) => c.status === status);
     data = sortContacts(data, sortMode);
 
     if (!data.length) {
@@ -707,7 +720,9 @@
     wireContactCards(queueContainer);
   }
 
+  populateStatusFilter();
   document.getElementById('queue-industry-filter').addEventListener('change', applyQueueFilterSort);
+  document.getElementById('queue-status-filter').addEventListener('change', applyQueueFilterSort);
   document.getElementById('queue-sort').addEventListener('change', applyQueueFilterSort);
 
   // Delegated (registered once here, not inside wireContactCards, which
