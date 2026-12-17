@@ -1315,6 +1315,12 @@
     const assigned = document.getElementById('c-assigned').value;
     if (!assigned) { errEl.textContent = 'Add a caller profile before adding contacts (see README.md).'; return; }
 
+    try {
+      const existing = await loadExistingPhones();
+      const k = phoneKey(document.getElementById('c-phone').value);
+      if (k && existing.has(k)) { errEl.textContent = `That phone number is already a contact (${existing.get(k)}), so it wasn't added.`; return; }
+    } catch (err) { errEl.textContent = err.message; return; }
+
     const { data: inserted, error } = await client.from('contacts').insert({
       business_name: document.getElementById('c-business').value.trim() || null,
       contact_name: document.getElementById('c-contact-name').value.trim() || null,
@@ -1409,9 +1415,15 @@
     const rows = parseContactRows(lines, (line) => line.split(',').map((p) => p.trim()), assigned);
     if (!rows.length) { errEl.textContent = "Couldn't find any valid rows (need at least a business name and phone)."; return; }
 
-    const { error } = await client.from('contacts').insert(rows);
+    let split;
+    try {
+      split = splitDuplicates(rows, await loadExistingPhones());
+    } catch (err) { errEl.textContent = err.message; return; }
+    if (!split.keep.length) { errEl.textContent = `Nothing added: all ${rows.length} row(s) have a phone number that is already a contact or repeats in your paste.`; return; }
+
+    const { error } = await client.from('contacts').insert(split.keep);
     if (error) { errEl.textContent = error.message; return; }
-    okEl.textContent = `Added ${rows.length} contact(s).`;
+    okEl.textContent = `Added ${split.keep.length} contact(s).${split.dupes.length ? ` Skipped ${split.dupes.length} duplicate phone number(s).` : ''}`;
     document.getElementById('bulk-text').value = '';
     loadContacts();
   });
@@ -1679,42 +1691,73 @@
       const val = document.getElementById('wizard-assign-select').value;
       if (!val) { document.getElementById('wizard-assign-error').textContent = 'Choose who these contacts should be assigned to.'; return; }
       wizardState.assignedTo = val;
-      await computeWizardDuplicates();
+      try { await computeWizardDuplicates(); } catch (err) { document.getElementById('wizard-assign-error').textContent = err.message; return; }
       renderWizardStep('duplicates');
     });
   }
 
   function normalizePhoneDigits(p) { return (p || '').replace(/\D/g, ''); }
 
-  async function computeWizardDuplicates() {
-    const { data: existing } = await client.from('contacts').select('business_name, contact_name, phone');
-    const existingPhones = new Map();
-    (existing || []).forEach((c) => {
-      const n = normalizePhoneDigits(c.phone);
-      if (n) existingPhones.set(n, contactDisplayName(c));
-    });
+  // One key per real phone number: digits only, and a leading US country code
+  // dropped, so "(727) 555-1212", "727-555-1212" and "+1 727 555 1212" all match.
+  function phoneKey(p) {
+    const d = normalizePhoneDigits(p);
+    return d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+  }
 
-    const seenInBatch = new Map();
-    wizardState.duplicates = wizardState.contacts.map((c, i) => {
-      const n = normalizePhoneDigits(c.phone);
+  // Every phone number already in the CRM, read in pages of 1000 so a big
+  // contact list is never cut off. Returns Map(phoneKey -> contact name).
+  async function loadExistingPhones() {
+    const map = new Map();
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await client.from('contacts')
+        .select('business_name, contact_name, phone')
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(`Couldn't check for duplicate phone numbers: ${error.message}`);
+      (data || []).forEach((c) => {
+        const k = phoneKey(c.phone);
+        if (k && !map.has(k)) map.set(k, contactDisplayName(c));
+      });
+      if (!data || data.length < pageSize) break;
+    }
+    return map;
+  }
+
+  // Splits rows into { keep, dupes }: a row is a duplicate when its phone number
+  // is already a contact, or already appeared earlier in the same batch.
+  function splitDuplicates(rows, existing) {
+    const seen = new Map();
+    const keep = [];
+    const dupes = [];
+    rows.forEach((row, index) => {
+      const k = phoneKey(row.phone);
       let reason = null;
-      if (existingPhones.has(n)) reason = `Already a contact: ${existingPhones.get(n)}`;
-      else if (seenInBatch.has(n)) reason = `Duplicate of row ${seenInBatch.get(n) + 1} in this file`;
-      else seenInBatch.set(n, i);
-      return reason ? { index: i, reason, skip: true } : null;
-    }).filter(Boolean);
+      if (k && existing.has(k)) reason = `Already a contact: ${existing.get(k)}`;
+      else if (k && seen.has(k)) reason = `Same number as row ${seen.get(k) + 1} in this file`;
+      else if (k) seen.set(k, index);
+      if (reason) dupes.push({ index, row, reason }); else keep.push(row);
+    });
+    return { keep, dupes };
+  }
+
+  async function computeWizardDuplicates() {
+    const existing = await loadExistingPhones();
+    wizardState.duplicates = splitDuplicates(wizardState.contacts, existing).dupes
+      .map((d) => ({ index: d.index, reason: d.reason, skip: true }));
   }
 
   function renderDuplicatesStep() {
     const dups = wizardState.duplicates;
     const body = document.getElementById('wizard-body');
     const dupListHtml = dups.length ? `
-      <p class="hint">${dups.length} row(s) share a phone number with an existing contact or another row in this file. Checked rows will be skipped on import, uncheck any you want to add anyway.</p>
+      <p class="hint">${dups.length} row(s) share a phone number with an existing contact or another row in this file. These rows will NOT be imported.</p>
       <div class="wizard-table-wrap">
         ${dups.map((d) => {
           const c = wizardState.contacts[d.index];
           return `<div class="dup-row">
-            <input type="checkbox" class="dup-skip" data-index="${d.index}" checked>
+            <span aria-hidden="true">&#10007;</span>
             <div><strong>${contactDisplayName(c)}</strong> &middot; ${c.phone}<br><span class="col-sample">${d.reason}</span></div>
           </div>`;
         }).join('')}
@@ -1729,31 +1772,29 @@
       </div>
       <p class="error-msg" id="wizard-import-error"></p>
     `;
-    body.querySelectorAll('.dup-skip').forEach((cb) => {
-      cb.addEventListener('change', (e) => {
-        const idx = Number(e.target.dataset.index);
-        const d = wizardState.duplicates.find((x) => x.index === idx);
-        if (d) d.skip = e.target.checked;
-      });
-    });
     document.getElementById('wizard-back-4').addEventListener('click', () => renderWizardStep('assign'));
     document.getElementById('wizard-import-btn').addEventListener('click', finalizeWizardImport);
   }
 
   async function finalizeWizardImport() {
     const errEl = document.getElementById('wizard-import-error');
-    const skipIndexes = new Set(wizardState.duplicates.filter((d) => d.skip).map((d) => d.index));
-    const rows = wizardState.contacts
-      .filter((c, i) => !skipIndexes.has(i))
-      .map((c) => ({ ...c, assigned_to: wizardState.assignedTo }));
+    errEl.textContent = '';
+    // Check again right before inserting, in case contacts were added since the
+    // duplicate step. A number that is already a contact is never entered.
+    let split;
+    try {
+      split = splitDuplicates(wizardState.contacts, await loadExistingPhones());
+    } catch (err) { errEl.textContent = err.message; return; }
+    const rows = split.keep.map((c) => ({ ...c, assigned_to: wizardState.assignedTo }));
+    const skipped = split.dupes.length;
 
-    if (!rows.length) { errEl.textContent = 'Nothing left to import, everything was skipped as a duplicate.'; return; }
+    if (!rows.length) { errEl.textContent = 'Nothing left to import, every row was a duplicate phone number.'; return; }
 
     const { error } = await client.from('contacts').insert(rows);
     if (error) { errEl.textContent = error.message; return; }
 
     document.getElementById('wizard-body').innerHTML = `
-      <p class="hint">Imported ${rows.length} contact(s).</p>
+      <p class="hint">Imported ${rows.length} contact(s).${skipped ? ` Skipped ${skipped} duplicate phone number(s).` : ''}</p>
       <div class="wizard-actions">
         <button type="button" class="btn btn--primary" id="wizard-done-btn">Done</button>
       </div>
