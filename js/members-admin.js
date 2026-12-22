@@ -72,7 +72,7 @@
       <div class="card">
         <h2>Open Seats</h2>
         <p class="hint" style="margin-top:-6px;">Categories the chapter is recruiting for. Add or remove them on the Dashboard tab.</p>
-        <div>${data.open.length ? data.open.map((o) => `<span class="open-category-chip">🔥 ${esc(o.name)}</span>`).join('') : '<span class="hint">None listed right now.</span>'}</div>
+        <div>${data.open.length ? Seats.openChipsHtml(data.open) : '<span class="hint">None listed right now.</span>'}</div>
       </div>`;
 
     root.querySelector('#member-form').addEventListener('submit', save);

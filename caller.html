@@ -51,6 +51,12 @@
     <span><strong>Calling hours: 9:00 AM – 5:00 PM Eastern.</strong> Keep all calls inside that window.</span>
   </div>
 
+  <div class="card" id="open-categories-card" style="display:none;">
+    <h2>Categories We're Recruiting For</h2>
+    <p class="hint" style="margin-top:-6px;">Prioritize finding businesses in these when you can. The top three have the biggest bounties.</p>
+    <div id="open-categories-list"></div>
+  </div>
+
   <div class="card">
     <h2>Registering a Visitor</h2>
     <p class="hint" style="margin-top:-6px;">Before you hang up with someone who says yes, get all of this:</p>
@@ -115,11 +121,6 @@
     </form>
   </div>
 
-  <div class="card" id="open-categories-card" style="display:none;">
-    <h2>Categories We're Recruiting For</h2>
-    <p class="hint" style="margin-top:-6px;">Prioritize finding businesses in these when you can.</p>
-    <div id="open-categories-list"></div>
-  </div>
 
   <div class="card">
     <div class="tabs">
@@ -1004,7 +1005,7 @@
       return;
     }
     card.style.display = 'block';
-    listEl.innerHTML = data.map((cat) => `<span class="open-category-chip">🔥 ${cat.name}</span>`).join('');
+    listEl.innerHTML = Seats.openChipsHtml(data);
   }
 
   document.getElementById('logout-btn').addEventListener('click', logout);

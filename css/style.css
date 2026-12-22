@@ -288,3 +288,12 @@ tr:last-child td { border-bottom: none; }
 .has-new::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--color-accent); vertical-align: middle; }
 .card h2.dev-post-title { display: block; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--color-text); font-weight: 700; line-height: 1.3; }
 .card h2.dev-post-title::before { display: none; }
+
+/* Recruiting pipeline: columns scroll sideways inside their own box. */
+.pipeline-board { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 10px; margin-top: 14px; }
+.pipeline-column { flex: 0 0 220px; background: var(--color-bg, #f5f6f7); border: 1px solid var(--color-border); border-radius: 10px; padding: 8px; max-height: 70vh; overflow-y: auto; }
+.pipeline-column h3 { margin: 2px 4px 8px; font-size: 0.9rem; }
+.pipeline-card { background: #fff; border: 1px solid var(--color-border); border-radius: 8px; padding: 10px; margin-bottom: 8px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.pipeline-card label { display: block; margin: 6px 0 0; font-size: 0.72rem; }
+.pipeline-card input, .pipeline-card select, .pipeline-card textarea { width: 100%; box-sizing: border-box; margin: 2px 0 0; padding: 4px 6px; font-size: 0.82rem; }
+.pipeline-card button { margin-top: 8px; }

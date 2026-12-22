@@ -76,6 +76,7 @@
   <div class="tabs">
     <button class="tab-btn is-active" data-tab="dashboard">Dashboard</button>
     <button class="tab-btn" data-tab="contacts">Contacts</button>
+    <button class="tab-btn" data-tab="pipeline">Pipeline</button>
     <button class="tab-btn" data-tab="visitors">Visitors</button>
     <button class="tab-btn" data-tab="members">Members</button>
     <button class="tab-btn" data-tab="dnc">DNC List</button>
@@ -93,10 +94,11 @@
     </div>
     <div class="card">
       <h2>Categories We're Recruiting For</h2>
-      <p class="hint" style="margin-top:-6px;">Shown to the caller with a 🔥 so she knows which categories to prioritize.</p>
+      <p class="hint" style="margin-top:-6px;">The caller sees this list with the bounties. It's ordered by bounty, and the top three get a 🔥. Change an amount and it saves when you leave the box.</p>
       <div id="open-categories-list"><p class="empty-state">Loading…</p></div>
       <form id="add-category-form" style="display:flex; gap:8px; margin-top:12px;">
         <input type="text" id="new-category-name" placeholder="e.g. Landscaper" style="flex:1;">
+        <input type="number" id="new-category-bounty" placeholder="Bounty $" min="0" step="1" style="width:110px;">
         <button type="submit" class="btn btn--accent btn--sm">Add</button>
       </form>
       <p class="error-msg" id="add-category-error"></p>
@@ -230,6 +232,7 @@
       </div>
       <div style="margin-bottom:12px;">
         <button type="button" class="btn btn--outline btn--sm" id="export-csv-btn">Export CSV</button>
+        <button type="button" class="btn btn--primary btn--sm" id="add-to-pipeline-btn" disabled>Add to Pipeline</button>
         <button type="button" class="btn btn--danger btn--sm" id="delete-selected-btn" disabled>Delete Selected</button>
         <span class="hint" id="selected-count"></span>
         <span class="hint" id="contacts-showing" style="margin-left:12px;"></span>
@@ -254,6 +257,26 @@
         </table>
       </div>
       <div class="contacts-pager"></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" data-panel="pipeline">
+    <div class="card">
+      <h2>Recruiting Pipeline</h2>
+      <p class="hint" style="margin-top:-6px;">People you're working on getting into the chapter. Cards move forward on their own as calls, invites, visits and applications are recorded, and you can change a stage yourself. Add people here, or tick them on the Contacts tab and click Add to Pipeline.</p>
+      <details class="bulk-add">
+        <summary>Add a new person</summary>
+        <form id="pipeline-add-form" class="grid grid-2" style="margin-top:12px;">
+          <div class="form-group"><label for="p-name">Name</label><input type="text" id="p-name" required></div>
+          <div class="form-group"><label for="p-business">Business (optional)</label><input type="text" id="p-business"></div>
+          <div class="form-group"><label for="p-phone">Phone</label><input type="tel" id="p-phone" required></div>
+          <div class="form-group"><label for="p-email">Email (optional)</label><input type="email" id="p-email"></div>
+          <div class="form-group"><label for="p-industry">Industry (optional)</label><input type="text" id="p-industry"></div>
+          <div style="grid-column:1/-1;"><button type="submit" class="btn btn--primary">Add to Pipeline</button></div>
+        </form>
+      </details>
+      <p class="error-msg" id="pipeline-error"></p>
+      <div class="pipeline-board" id="pipeline-board"><p class="empty-state">Loading…</p></div>
     </div>
   </div>
 
@@ -423,6 +446,7 @@
 <script src="js/members-admin.js"></script>
 <script src="js/visits.js"></script>
 <script src="js/vote-admin.js"></script>
+<script src="js/pipeline.js"></script>
 <script>
   const STATUS_LABELS = {
     uncontacted: 'Uncontacted', no_answer: 'No Answer', interested: 'Interested',
@@ -545,6 +569,7 @@
       btn.classList.add('is-active');
       document.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`).classList.add('is-active');
       if (btn.dataset.tab === 'dashboard') { loadDashboard(); loadOpenCategories(); }
+      if (btn.dataset.tab === 'pipeline') Pipeline.load(client);
       if (btn.dataset.tab === 'contacts') loadContacts();
       if (btn.dataset.tab === 'dnc') loadDNC();
       if (btn.dataset.tab === 'party') loadParty();
@@ -661,12 +686,21 @@
       listEl.innerHTML = '<p class="empty-state">None yet. Add one below.</p>';
       return;
     }
-    listEl.innerHTML = data.map((cat) => `
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--color-border);">
-        <span>🔥 ${cat.name}</span>
+    listEl.innerHTML = Seats.sortOpen(data).map((cat, i) => `
+      <div style="display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--color-border);">
+        <span style="flex:1;">${i < 3 ? '🔥 ' : ''}${i + 1}. ${Seats.esc(cat.name)}</span>
+        <label style="display:flex; align-items:center; gap:4px; margin:0;">$<input type="number" class="bounty-input" data-id="${cat.id}" value="${cat.bounty == null ? '' : Number(cat.bounty)}" min="0" step="1" style="width:90px; margin:0;" aria-label="Bounty for ${escapeAttr(cat.name)}"></label>
         <button type="button" class="btn btn--outline btn--sm remove-category" data-id="${cat.id}">Remove</button>
       </div>
     `).join('');
+    listEl.querySelectorAll('.bounty-input').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const { error: saveError } = await client.from('open_categories')
+          .update({ bounty: input.value === '' ? null : Number(input.value) }).eq('id', input.dataset.id);
+        if (saveError) { document.getElementById('add-category-error').textContent = saveError.message; return; }
+        loadOpenCategories();
+      });
+    });
     listEl.querySelectorAll('.remove-category').forEach((btn) => {
       btn.addEventListener('click', async () => {
         await client.from('open_categories').delete().eq('id', btn.dataset.id);
@@ -683,10 +717,44 @@
     const name = titleCase(input.value);
     if (!name) { errEl.textContent = 'Enter a category name.'; return; }
 
-    const { error } = await client.from('open_categories').insert({ name });
+    const bountyInput = document.getElementById('new-category-bounty');
+    const { error } = await client.from('open_categories').insert({ name, bounty: bountyInput.value === '' ? null : Number(bountyInput.value) });
     if (error) { errEl.textContent = error.message; return; }
     input.value = '';
+    bountyInput.value = '';
     loadOpenCategories();
+  });
+
+  // ---------- Pipeline: add someone new ----------
+  document.getElementById('pipeline-add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const errEl = document.getElementById('pipeline-error');
+    const val = (id) => document.getElementById(id).value.trim();
+    errEl.textContent = '';
+    try {
+      const existing = await loadExistingPhones();
+      const k = phoneKey(val('p-phone'));
+      if (k && existing.has(k)) {
+        errEl.textContent = `That phone number is already a contact (${existing.get(k)}). Tick them on the Contacts tab and click Add to Pipeline.`;
+        return;
+      }
+    } catch (err) { errEl.textContent = err.message; return; }
+
+    const { data: inserted, error } = await client.from('contacts').insert({
+      contact_name: val('p-name'),
+      business_name: val('p-business') || null,
+      phone: formatPhone(val('p-phone')),
+      email: val('p-email') || null,
+      industry: titleCase(val('p-industry')) || null,
+    }).select().single();
+    if (error) { errEl.textContent = error.message; return; }
+    const { error: addError } = await client.from('pipeline').insert({ contact_id: inserted.id });
+    if (addError) { errEl.textContent = addError.message; return; }
+    logActivity(client, profile.id, 'contact_added', inserted.id, inserted.contact_name);
+    form.reset();
+    Pipeline.load(client);
+    loadContacts();
   });
 
   // ---------- Meeting invite ----------
@@ -1342,8 +1410,23 @@
     });
   }
 
+  document.getElementById('add-to-pipeline-btn').addEventListener('click', async () => {
+    const ids = [...document.querySelectorAll('.contact-select:checked')].map((cb) => cb.dataset.id);
+    if (!ids.length) return;
+    // People already in the pipeline keep their stage and note.
+    const { data, error } = await client.from('pipeline')
+      .upsert(ids.map((id) => ({ contact_id: id })), { onConflict: 'contact_id', ignoreDuplicates: true }).select('contact_id');
+    if (error) { alert(error.message); return; }
+    const added = data ? data.length : 0;
+    const already = ids.length - added;
+    document.querySelectorAll('.contact-select, #select-all-contacts').forEach((cb) => { cb.checked = false; });
+    updateSelectedCount();
+    Visits.toast(`Added ${added} to the pipeline.${already ? ` ${already} already there.` : ''}`);
+  });
+
   function updateSelectedCount() {
     const checked = document.querySelectorAll('.contact-select:checked');
+    document.getElementById('add-to-pipeline-btn').disabled = checked.length === 0;
     const btn = document.getElementById('delete-selected-btn');
     btn.disabled = checked.length === 0;
     document.getElementById('selected-count').textContent = checked.length ? `${checked.length} selected` : '';

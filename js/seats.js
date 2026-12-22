@@ -73,14 +73,15 @@
     if (!industryTokens.length) return null;
     const taken = (data.members || []).find((m) => memberTerms(m).some((term) => termMatches(industryTokens, term)));
     if (taken) return { type: 'taken', member: taken };
-    const open = (data.open || []).find((o) => termMatches(industryTokens, o.name));
-    if (open) return { type: 'open', category: open };
+    const open = (data.open || []).find((o) => [o.name, ...String(o.keywords || '').split(',')].some((term) => termMatches(industryTokens, term)));
+    // Only the three biggest bounties carry the flame.
+    if (open) return { type: 'open', category: open, hot: sortOpen(data.open).indexOf(open) < 3 };
     return null;
   }
 
   function badgeHtml(m) {
     if (!m) return '';
-    if (m.type === 'open') return `<span class="badge badge--seat-open" title="This matches a category the chapter is recruiting for">🔥 Open seat: ${esc(m.category.name)}</span>`;
+    if (m.type === 'open') return `<span class="badge badge--seat-open" title="This matches a category the chapter is recruiting for">${m.hot ? '🔥 ' : ''}Open seat: ${esc(m.category.name)}</span>`;
     const who = m.member.name + (m.member.category ? ` (${m.member.category})` : '');
     return `<span class="badge badge--seat-taken" title="BNI allows one member per category. Check before inviting.">Seat may be taken: ${esc(who)}</span>`;
   }
@@ -88,8 +89,21 @@
   // A sentence for the Register Visitor popup.
   function noteHtml(m) {
     if (!m) return '';
-    if (m.type === 'open') return `<p class="seat-note seat-note--open">🔥 This matches an open seat (${esc(m.category.name)}), a great fit.</p>`;
+    if (m.type === 'open') return `<p class="seat-note seat-note--open">${m.hot ? '🔥 ' : ''}This matches an open seat (${esc(m.category.name)}), a great fit.</p>`;
     return `<p class="seat-note seat-note--taken"><strong>Heads up:</strong> ${esc(m.member.name)} already holds the ${esc(m.member.category || 'matching')} seat. BNI allows one member per category, so check that this guest is in a different category before they visit.</p>`;
+  }
+
+  // Biggest bounty first, so the top three (the ones with the flame) follow
+  // the money.
+  function sortOpen(open) {
+    return (open || []).slice().sort((a, b) => (Number(b.bounty) || 0) - (Number(a.bounty) || 0)
+      || (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  }
+
+  const money = (n) => (Number(n) > 0 ? `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '');
+
+  function openChipsHtml(open) {
+    return sortOpen(open).map((o, i) => `<span class="open-category-chip">${i < 3 ? '🔥 ' : ''}${i + 1}. ${esc(o.name)}${money(o.bounty) ? ` <strong>${money(o.bounty)} bounty</strong>` : ''}</span>`).join('');
   }
 
   async function load(client) {
@@ -114,7 +128,7 @@
       <td>${esc(m.company || '')}</td>
       <td>${m.phone ? `<a href="tel:${esc(telHref(m.phone))}">${esc(m.phone)}</a>` : ''}</td>
     </tr>`).join('');
-    const open = (data.open || []).map((o) => `<span class="open-category-chip">🔥 ${esc(o.name)}</span>`).join('');
+    const open = openChipsHtml(data.open);
     return `
       <p class="hint" style="margin-top:0;"><strong>${members.length}</strong> members. BNI allows one member per category, so a category listed below is a seat that's already taken.</p>
       ${members.length ? `<div class="table-wrap"><table class="seats-table">
@@ -125,7 +139,7 @@
       <div>${open || '<span class="hint">None listed right now.</span>'}</div>`;
   }
 
-  const api = { normalize, stem, tokens, match, badgeHtml, noteHtml, load, directoryHtml, esc };
+  const api = { sortOpen, money, openChipsHtml, normalize, stem, tokens, match, badgeHtml, noteHtml, load, directoryHtml, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.Seats = api;
 })();
