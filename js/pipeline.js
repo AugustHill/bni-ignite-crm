@@ -15,12 +15,14 @@
   const board = () => document.getElementById('pipeline-board');
   const showError = (msg) => { document.getElementById('pipeline-error').textContent = msg || ''; };
   const nameOf = (c) => c.contact_name || c.business_name || '(no name)';
+  // Contacts start out as 'manual', which only means nobody has said yet.
+  const sourceOf = (c) => (c.source && c.source !== 'manual' ? c.source : '');
 
   async function load(supabaseClient) {
     client = supabaseClient;
     showError('');
     const { data, error } = await fetchAllRows(() => client.from('pipeline')
-      .select('*, contact:contacts(id, business_name, contact_name, phone, industry, follow_up_date, dnc)')
+      .select('*, contact:contacts(id, business_name, contact_name, phone, industry, follow_up_date, dnc, source)')
       .order('contact_id'));
     if (error) {
       board().innerHTML = `<p class="empty-state">Couldn't load the pipeline: ${esc(error.message)}</p>`;
@@ -37,6 +39,7 @@
       ${c.contact_name && c.business_name ? `<div>${esc(c.business_name)}</div>` : ''}
       ${c.industry ? `<div class="hint" style="margin:0;">${esc(c.industry)}</div>` : ''}
       <div><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>
+      <label>Source<input type="text" data-field="source" list="pipeline-sources" placeholder="Where they came from" value="${esc(sourceOf(c))}"></label>
       <label>Follow up<input type="date" data-field="follow_up_date" value="${esc(c.follow_up_date || '')}"></label>
       <label>Note<textarea rows="2" data-field="note">${esc(p.note || '')}</textarea></label>
       <label>Stage<select data-field="stage">${STAGES.map(([v, l]) => `<option value="${v}" ${v === p.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -70,10 +73,11 @@
     showError('');
     let result;
     if (field === 'follow_up_date') result = await client.from('contacts').update({ follow_up_date: value }).eq('id', id);
+    else if (field === 'source') result = await client.from('contacts').update({ source: value || 'manual' }).eq('id', id);
     else if (field === 'stage') result = await client.from('pipeline').update({ stage: value, stage_changed_at: new Date().toISOString() }).eq('contact_id', id);
     else result = await client.from('pipeline').update({ note: value }).eq('contact_id', id);
     if (result.error) { showError(`That change didn't save: ${result.error.message}`); render(); return; }
-    if (field === 'follow_up_date') p.contact.follow_up_date = value;
+    if (field === 'follow_up_date' || field === 'source') p.contact[field] = value;
     else p[field] = value;
     if (field === 'stage') render();
   }

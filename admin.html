@@ -272,9 +272,20 @@
           <div class="form-group"><label for="p-phone">Phone</label><input type="tel" id="p-phone" required></div>
           <div class="form-group"><label for="p-email">Email (optional)</label><input type="email" id="p-email"></div>
           <div class="form-group"><label for="p-industry">Industry (optional)</label><input type="text" id="p-industry"></div>
+          <div class="form-group"><label for="p-source">Source (optional)</label><input type="text" id="p-source" list="pipeline-sources" placeholder="Where they came from"></div>
           <div style="grid-column:1/-1;"><button type="submit" class="btn btn--primary">Add to Pipeline</button></div>
         </form>
       </details>
+      <datalist id="pipeline-sources">
+        <option value="Referral"></option>
+        <option value="Member Guest"></option>
+        <option value="Networking Event"></option>
+        <option value="Cold Call"></option>
+        <option value="Social Media"></option>
+        <option value="Website"></option>
+        <option value="Profession Vote"></option>
+        <option value="Walk-in"></option>
+      </datalist>
       <p class="error-msg" id="pipeline-error"></p>
       <div class="pipeline-board" id="pipeline-board"><p class="empty-state">Loading…</p></div>
     </div>
@@ -747,6 +758,7 @@
       phone: formatPhone(val('p-phone')),
       email: val('p-email') || null,
       industry: titleCase(val('p-industry')) || null,
+      source: val('p-source') || 'manual',
     }).select().single();
     if (error) { errEl.textContent = error.message; return; }
     const { error: addError } = await client.from('pipeline').insert({ contact_id: inserted.id });
