@@ -21,6 +21,7 @@
   .wrap { max-width: 1500px; }
   .contacts-toolbar { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
   .contacts-toolbar .form-group { margin-bottom: 0; min-width: 220px; }
+  .contacts-pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: 8px 0; }
   .tag-filter-chip { cursor: pointer; user-select: none; opacity: 0.35; border: 1px solid var(--color-border); }
   .tag-filter-chip.is-active { opacity: 1; border-color: transparent; }
   .contacts-table th, .contacts-table td { padding: 8px 8px; font-size: 0.83rem; }
@@ -233,6 +234,7 @@
         <span class="hint" id="selected-count"></span>
         <span class="hint" id="contacts-showing" style="margin-left:12px;"></span>
       </div>
+      <div class="contacts-pager"></div>
       <div class="table-wrap">
         <table class="contacts-table">
           <thead><tr>
@@ -251,6 +253,7 @@
           <tbody id="contacts-tbody"><tr><td colspan="11" class="empty-state">Loading…</td></tr></tbody>
         </table>
       </div>
+      <div class="contacts-pager"></div>
     </div>
   </div>
 
@@ -864,10 +867,43 @@
     renderContactsTable();
   });
 
+  // Only one page of rows is ever built: drawing thousands at once (each with
+  // its own hidden edit panel) froze the tab. Search, filters and sorting still
+  // run over every contact; the page is cut from the result.
+  const CONTACTS_PAGE_SIZE = 50;
+  let contactsPage = 1;
+  let contactsViewKey = '';
+
+  function renderContactsPager(total) {
+    const pages = Math.max(1, Math.ceil(total / CONTACTS_PAGE_SIZE));
+    const first = (contactsPage - 1) * CONTACTS_PAGE_SIZE + 1;
+    const last = Math.min(contactsPage * CONTACTS_PAGE_SIZE, total);
+    document.querySelectorAll('.contacts-pager').forEach((el) => {
+      if (pages === 1) { el.innerHTML = ''; return; }
+      const btn = (to, label) => `<button type="button" class="btn btn--outline btn--sm" data-page="${to}" ${to < 1 || to > pages || to === contactsPage ? 'disabled' : ''}>${label}</button>`;
+      el.innerHTML = `<span class="hint">${first} to ${last} of ${total}</span>
+        ${btn(1, 'First')}${btn(contactsPage - 1, 'Previous')}
+        <span class="hint">Page ${contactsPage} of ${pages}</span>
+        ${btn(contactsPage + 1, 'Next')}${btn(pages, 'Last')}`;
+    });
+  }
+
+  document.querySelectorAll('.contacts-pager').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-page]');
+      if (!b || b.disabled) return;
+      contactsPage = Number(b.dataset.page);
+      renderContactsTable();
+      document.getElementById('contacts-showing').closest('.card').scrollIntoView({ block: 'start' });
+    });
+  });
+
   function renderContactsTable() {
     const tbody = document.getElementById('contacts-tbody');
     if (!currentContacts.length) {
       tbody.innerHTML = '<tr><td colspan="11" class="empty-state">No contacts yet. Add one above.</td></tr>';
+      document.getElementById('contacts-showing').textContent = '';
+      renderContactsPager(0);
       return;
     }
 
@@ -889,10 +925,19 @@
     }
     if (!filtered.length) {
       tbody.innerHTML = '<tr><td colspan="11" class="empty-state">No contacts match your search or filters.</td></tr>';
+      document.getElementById('contacts-showing').textContent = `Showing 0 of ${currentContacts.length} contacts`;
+      renderContactsPager(0);
       return;
     }
 
-    const data = sortContactsArray(filtered);
+    const sorted = sortContactsArray(filtered);
+    // A new search, filter or sort starts back at page 1; a reload after an
+    // edit or delete stays where you were.
+    const viewKey = JSON.stringify([contactsSearchQuery, contactsIndustryFilter, contactsStatusFilter, [...contactsTagFilter], contactsSortColumn, contactsSortDirection]);
+    if (viewKey !== contactsViewKey) { contactsViewKey = viewKey; contactsPage = 1; }
+    contactsPage = Math.min(Math.max(1, contactsPage), Math.ceil(sorted.length / CONTACTS_PAGE_SIZE));
+    const data = sorted.slice((contactsPage - 1) * CONTACTS_PAGE_SIZE, contactsPage * CONTACTS_PAGE_SIZE);
+    renderContactsPager(sorted.length);
     document.getElementById('contacts-showing').textContent = filtered.length === currentContacts.length
       ? `Showing all ${currentContacts.length} contacts`
       : `Showing ${filtered.length} of ${currentContacts.length} contacts`;
