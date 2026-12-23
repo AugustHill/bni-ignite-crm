@@ -273,6 +273,7 @@
           <div class="form-group"><label for="p-phone">Phone</label><input type="tel" id="p-phone" required></div>
           <div class="form-group"><label for="p-email">Email (optional)</label><input type="email" id="p-email"></div>
           <div class="form-group"><label for="p-industry">Industry (optional)</label><input type="text" id="p-industry"></div>
+          <div class="form-group"><label for="p-stage">Stage</label><select id="p-stage"></select></div>
           <div class="form-group"><label for="p-source">Source (optional)</label><input type="text" id="p-source" list="pipeline-sources" placeholder="Where they came from"></div>
           <div style="grid-column:1/-1;"><button type="submit" class="btn btn--primary">Add to Pipeline</button></div>
         </form>
@@ -759,6 +760,8 @@
     }
   }
 
+  document.getElementById('p-stage').innerHTML = Pipeline.STAGES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+
   document.getElementById('pipeline-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;
@@ -772,6 +775,8 @@
       industry: titleCase(val('p-industry')) || null,
       source: val('p-source') || null,
     };
+    const stage = val('p-stage');
+    const status = Pipeline.STATUS_FOR[stage];
     errEl.textContent = '';
     button.disabled = true;
     try {
@@ -780,7 +785,8 @@
       let already = false;
       if (isNew) {
         const { data, error } = await client.from('contacts')
-          .insert({ ...typed, source: typed.source || 'manual', phone: formatPhone(val('p-phone')) })
+          .insert({ ...typed, source: typed.source || 'manual', phone: formatPhone(val('p-phone')),
+            status: status || 'uncontacted', lead_temperature: 'warm' })
           .select().single();
         if (error) throw error;
         contact = data;
@@ -801,8 +807,12 @@
         already = !!(data && data.length);
       }
       if (!already) {
-        const { error } = await client.from('pipeline').insert({ contact_id: contact.id });
+        const { error } = await client.from('pipeline').insert({ contact_id: contact.id, stage });
         if (error) throw error;
+        if (!isNew && status) {
+          const { error: statusError } = await client.from('contacts').update({ status }).eq('id', contact.id);
+          if (statusError) throw statusError;
+        }
       }
       const name = contactDisplayName(contact);
       const dnc = contact.dnc ? ' Note: they are on the Do Not Call list.' : '';

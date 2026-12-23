@@ -8,6 +8,11 @@
     ['new', 'New'], ['contacted', 'Contacted'], ['invited', 'Invited'], ['visited', 'Visited'],
     ['applied', 'Applied'], ['joined', 'Joined'], ['not_now', 'Not Now'],
   ];
+  // The contact status that goes with each stage. New says nothing yet.
+  const STATUS_FOR = {
+    contacted: 'interested', invited: 'visit_scheduled', visited: 'visit_attended',
+    applied: 'applied', joined: 'joined_bni', not_now: 'not_interested',
+  };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let client = null;
   let cards = [];
@@ -106,6 +111,10 @@
     else if (field === 'stage') result = await client.from('pipeline').update({ stage: value, stage_changed_at: new Date().toISOString() }).eq('contact_id', id);
     else result = await client.from('pipeline').update({ note: value }).eq('contact_id', id);
     if (result.error) { showError(`That change didn't save: ${result.error.message}`); render(); return; }
+    if (field === 'stage' && STATUS_FOR[value]) {
+      const { error } = await client.from('contacts').update({ status: STATUS_FOR[value] }).eq('id', id);
+      if (error) showError(`The stage saved, but their contact status didn't: ${error.message}`);
+    }
     if (field === 'follow_up_date' || field === 'source') p.contact[field] = value;
     else p[field] = value;
     if (field === 'stage') render();
@@ -136,5 +145,5 @@
     });
   }
 
-  window.Pipeline = { load, STAGES };
+  window.Pipeline = { load, STAGES, STATUS_FOR };
 })();
