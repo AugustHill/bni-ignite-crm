@@ -266,7 +266,7 @@
       <h2>Recruiting Pipeline</h2>
       <p class="hint" style="margin-top:-6px;">People you're working on getting into the chapter. They move forward on their own as calls, invites, visits and applications are recorded, and you can change a stage yourself. Add people here, or tick them on the Contacts tab and click Add to Pipeline.</p>
       <details class="bulk-add">
-        <summary>Add a new person</summary>
+        <summary>Add a person</summary>
         <form id="pipeline-add-form" class="grid grid-2" style="margin-top:12px;">
           <div class="form-group"><label for="p-name">Name</label><input type="text" id="p-name" required></div>
           <div class="form-group"><label for="p-business">Business (optional)</label><input type="text" id="p-business"></div>
@@ -740,37 +740,83 @@
     loadOpenCategories();
   });
 
-  // ---------- Pipeline: add someone new ----------
+  // ---------- Pipeline: add a person ----------
+  // Typing someone who is already a contact is fine: their contact record is
+  // put in the pipeline, so there is never a second copy of them.
+  async function findContactByPhone(phone) {
+    const k = phoneKey(phone);
+    if (!k) return null;
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await client.from('contacts')
+        .select('id, business_name, contact_name, phone, email, industry, source, dnc')
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(`Couldn't look up that phone number: ${error.message}`);
+      const match = (data || []).find((c) => phoneKey(c.phone) === k);
+      if (match) return match;
+      if (!data || data.length < pageSize) return null;
+    }
+  }
+
   document.getElementById('pipeline-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;
+    const button = form.querySelector('button[type="submit"]');
     const errEl = document.getElementById('pipeline-error');
     const val = (id) => document.getElementById(id).value.trim();
-    errEl.textContent = '';
-    try {
-      const existing = await loadExistingPhones();
-      const k = phoneKey(val('p-phone'));
-      if (k && existing.has(k)) {
-        errEl.textContent = `That phone number is already a contact (${existing.get(k)}). Tick them on the Contacts tab and click Add to Pipeline.`;
-        return;
-      }
-    } catch (err) { errEl.textContent = err.message; return; }
-
-    const { data: inserted, error } = await client.from('contacts').insert({
+    const typed = {
       contact_name: val('p-name'),
       business_name: val('p-business') || null,
-      phone: formatPhone(val('p-phone')),
       email: val('p-email') || null,
       industry: titleCase(val('p-industry')) || null,
-      source: val('p-source') || 'manual',
-    }).select().single();
-    if (error) { errEl.textContent = error.message; return; }
-    const { error: addError } = await client.from('pipeline').insert({ contact_id: inserted.id });
-    if (addError) { errEl.textContent = addError.message; return; }
-    logActivity(client, profile.id, 'contact_added', inserted.id, inserted.contact_name);
-    form.reset();
-    Pipeline.load(client);
-    loadContacts();
+      source: val('p-source') || null,
+    };
+    errEl.textContent = '';
+    button.disabled = true;
+    try {
+      let contact = await findContactByPhone(val('p-phone'));
+      const isNew = !contact;
+      let already = false;
+      if (isNew) {
+        const { data, error } = await client.from('contacts')
+          .insert({ ...typed, source: typed.source || 'manual', phone: formatPhone(val('p-phone')) })
+          .select().single();
+        if (error) throw error;
+        contact = data;
+        logActivity(client, profile.id, 'contact_added', contact.id, contact.contact_name);
+      } else {
+        // Fill in only what their contact record is missing.
+        const blanks = {};
+        Object.entries(typed).forEach(([field, value]) => {
+          const empty = !contact[field] || (field === 'source' && contact[field] === 'manual');
+          if (value && empty) blanks[field] = value;
+        });
+        if (Object.keys(blanks).length) {
+          const { error } = await client.from('contacts').update(blanks).eq('id', contact.id);
+          if (error) throw error;
+        }
+        const { data, error } = await client.from('pipeline').select('contact_id').eq('contact_id', contact.id);
+        if (error) throw error;
+        already = !!(data && data.length);
+      }
+      if (!already) {
+        const { error } = await client.from('pipeline').insert({ contact_id: contact.id });
+        if (error) throw error;
+      }
+      const name = contactDisplayName(contact);
+      const dnc = contact.dnc ? ' Note: they are on the Do Not Call list.' : '';
+      Visits.toast((already ? `${name} is already in your pipeline.`
+        : isNew ? `Added ${name} to the pipeline.`
+        : `Added ${name} to the pipeline, using the contact you already had with that number.`) + dnc);
+      form.reset();
+      Pipeline.load(client);
+      loadContacts();
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- Meeting invite ----------
