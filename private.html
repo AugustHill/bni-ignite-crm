@@ -6,19 +6,18 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Private | BNI Ignite Growth CRM</title>
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   :root {
     --priority-high: #1B6B4A; --priority-high-bg: #e5f3ec;
     --priority-medium: #8a6d00; --priority-medium-bg: #fdf3d6;
     --priority-low: #B3261E; --priority-low-bg: #fbeae9;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
+  :root[data-theme="dark"] {
       --priority-high: #5fc796; --priority-high-bg: #1e3b2c;
       --priority-medium: #f0d766; --priority-medium-bg: #4a3e10;
       --priority-low: #e5766b; --priority-low-bg: #3a2321;
     }
-  }
   .todo-add-form .form-group { margin-bottom: 10px; }
   .todo-add-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   .todo-add-row .form-group { flex: 1; min-width: 140px; margin-bottom: 0; }

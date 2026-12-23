@@ -1,6 +1,6 @@
-// The admin recruiting pipeline: one column per stage, one card per person.
-// A card is a row in `pipeline` pointing at a contact. The database moves
-// cards forward by itself (see migration 029); this file shows them and lets
+// The admin recruiting pipeline: a spreadsheet, one row per person.
+// A row is a row in `pipeline` pointing at a contact. The database moves
+// people forward by itself (see migration 029); this file shows them and lets
 // an admin change a stage, note or follow-up date, or take someone out.
 
 (function () {
@@ -32,40 +32,69 @@
     render();
   }
 
-  function cardHtml(p) {
+  const COLUMNS = [
+    ['name', 'Name'], ['business', 'Business'], ['industry', 'Industry'], ['phone', 'Phone'],
+    ['source', 'Source'], ['stage', 'Stage'], ['follow', 'Follow up'], ['note', 'Note'],
+  ];
+  const stageIndex = (s) => STAGES.findIndex(([v]) => v === s);
+  let filter = '';
+  let sort = { key: 'stage', dir: 1 };
+
+  function valueOf(p, key) {
     const c = p.contact;
-    return `<div class="pipeline-card" data-id="${p.contact_id}">
-      <strong>${esc(nameOf(c))}</strong>${c.dnc ? ' <span class="badge badge--dnc">DNC</span>' : ''}
-      ${c.contact_name && c.business_name ? `<div>${esc(c.business_name)}</div>` : ''}
-      ${c.industry ? `<div class="hint" style="margin:0;">${esc(c.industry)}</div>` : ''}
-      <div><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>
-      <label>Source<input type="text" data-field="source" list="pipeline-sources" placeholder="Where they came from" value="${esc(sourceOf(c))}"></label>
-      <label>Follow up<input type="date" data-field="follow_up_date" value="${esc(c.follow_up_date || '')}"></label>
-      <label>Note<textarea rows="2" data-field="note">${esc(p.note || '')}</textarea></label>
-      <label>Stage<select data-field="stage">${STAGES.map(([v, l]) => `<option value="${v}" ${v === p.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <button type="button" class="btn btn--outline btn--sm" data-remove>Remove</button>
-    </div>`;
+    if (key === 'name') return nameOf(c);
+    if (key === 'business') return c.business_name || '';
+    if (key === 'industry') return c.industry || '';
+    if (key === 'phone') return c.phone || '';
+    if (key === 'source') return sourceOf(c);
+    if (key === 'follow') return c.follow_up_date || '';
+    if (key === 'note') return p.note || '';
+    return String(stageIndex(p.stage));
+  }
+
+  // Blanks always sit at the bottom; ties go by follow-up date, then name.
+  function compare(a, b) {
+    const x = valueOf(a, sort.key);
+    const y = valueOf(b, sort.key);
+    if (!x !== !y) return x ? -1 : 1;
+    return x.localeCompare(y) * sort.dir
+      || String(a.contact.follow_up_date || '9999').localeCompare(String(b.contact.follow_up_date || '9999'))
+      || nameOf(a.contact).localeCompare(nameOf(b.contact));
+  }
+
+  function rowHtml(p) {
+    const c = p.contact;
+    return `<tr data-id="${p.contact_id}">
+      <td><strong>${esc(nameOf(c))}</strong>${c.dnc ? ' <span class="badge badge--dnc">DNC</span>' : ''}</td>
+      <td>${esc(c.business_name || '')}</td>
+      <td>${esc(c.industry || '')}</td>
+      <td class="nowrap"><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></td>
+      <td><input type="text" data-field="source" aria-label="Source" list="pipeline-sources" value="${esc(sourceOf(c))}"></td>
+      <td><select data-field="stage" aria-label="Stage">${STAGES.map(([v, l]) => `<option value="${v}" ${v === p.stage ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td><input type="date" data-field="follow_up_date" aria-label="Follow up" value="${esc(c.follow_up_date || '')}"></td>
+      <td><textarea rows="1" data-field="note" aria-label="Note">${esc(p.note || '')}</textarea></td>
+      <td><button type="button" class="btn btn--outline btn--sm" data-remove>Remove</button></td>
+    </tr>`;
   }
 
   function render() {
+    const count = (v) => cards.filter((p) => p.stage === v).length;
+    document.getElementById('pipeline-stage-filter').innerHTML = `<option value="">All stages (${cards.length})</option>`
+      + STAGES.map(([v, l]) => `<option value="${v}" ${v === filter ? 'selected' : ''}>${l} (${count(v)})</option>`).join('');
     if (!cards.length) {
       board().innerHTML = '<p class="empty-state">Nobody in the pipeline yet.</p>';
       return;
     }
-    // Soonest follow-up first; people with no date after them, by name.
-    const order = (a, b) => String(a.contact.follow_up_date || '9999').localeCompare(String(b.contact.follow_up_date || '9999'))
-      || nameOf(a.contact).localeCompare(nameOf(b.contact));
-    board().innerHTML = STAGES.map(([v, label]) => {
-      const inStage = cards.filter((p) => p.stage === v).sort(order);
-      return `<div class="pipeline-column" data-stage="${v}">
-        <h3>${label} <span class="hint">${inStage.length}</span></h3>
-        ${inStage.map(cardHtml).join('')}
-      </div>`;
-    }).join('');
+    const rows = cards.filter((p) => !filter || p.stage === filter).sort(compare);
+    const arrow = (key) => (key === sort.key ? (sort.dir === 1 ? 'sort-asc' : 'sort-desc') : '');
+    board().innerHTML = rows.length ? `<table class="pipeline-table">
+      <thead><tr>${COLUMNS.map(([k, l]) => `<th data-sort="${k}" class="${arrow(k)}">${l}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${rows.map(rowHtml).join('')}</tbody>
+    </table>` : '<p class="empty-state">Nobody in that stage.</p>';
   }
 
   async function change(el) {
-    const id = el.closest('.pipeline-card').dataset.id;
+    const id = el.closest('tr').dataset.id;
     const p = cards.find((x) => x.contact_id === id);
     if (!p) return;
     const field = el.dataset.field;
@@ -83,7 +112,7 @@
   }
 
   async function remove(button) {
-    const id = button.closest('.pipeline-card').dataset.id;
+    const id = button.closest('tr').dataset.id;
     const p = cards.find((x) => x.contact_id === id);
     if (!p || !confirm(`Remove ${nameOf(p.contact)} from the pipeline? They stay in your contacts.`)) return;
     const { error } = await client.from('pipeline').delete().eq('contact_id', id);
@@ -94,10 +123,16 @@
 
   if (typeof document !== 'undefined') {
     document.addEventListener('change', (e) => {
-      if (e.target.matches('.pipeline-card [data-field]')) change(e.target);
+      if (e.target.matches('.pipeline-table [data-field]')) change(e.target);
+      if (e.target.id === 'pipeline-stage-filter') { filter = e.target.value; render(); }
     });
     document.addEventListener('click', (e) => {
-      if (e.target.matches('.pipeline-card [data-remove]')) remove(e.target);
+      if (e.target.matches('.pipeline-table [data-remove]')) remove(e.target);
+      if (e.target.matches('.pipeline-table th[data-sort]')) {
+        const key = e.target.dataset.sort;
+        sort = { key, dir: sort.key === key ? -sort.dir : 1 };
+        render();
+      }
     });
   }
 

@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Dashboard | BNI Ignite Growth CRM</title>
 <link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
 <style>
   details.bulk-add { margin-top: 10px; }
   details.bulk-add summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: var(--color-primary); }
@@ -263,7 +264,7 @@
   <div class="tab-panel" data-panel="pipeline">
     <div class="card">
       <h2>Recruiting Pipeline</h2>
-      <p class="hint" style="margin-top:-6px;">People you're working on getting into the chapter. Cards move forward on their own as calls, invites, visits and applications are recorded, and you can change a stage yourself. Add people here, or tick them on the Contacts tab and click Add to Pipeline.</p>
+      <p class="hint" style="margin-top:-6px;">People you're working on getting into the chapter. They move forward on their own as calls, invites, visits and applications are recorded, and you can change a stage yourself. Add people here, or tick them on the Contacts tab and click Add to Pipeline.</p>
       <details class="bulk-add">
         <summary>Add a new person</summary>
         <form id="pipeline-add-form" class="grid grid-2" style="margin-top:12px;">
@@ -287,7 +288,10 @@
         <option value="Walk-in"></option>
       </datalist>
       <p class="error-msg" id="pipeline-error"></p>
-      <div class="pipeline-board" id="pipeline-board"><p class="empty-state">Loading…</p></div>
+      <div class="pipeline-toolbar">
+        <div class="form-group"><label for="pipeline-stage-filter">Show stage</label><select id="pipeline-stage-filter"></select></div>
+      </div>
+      <div class="pipeline-wrap" id="pipeline-board"><p class="empty-state">Loading…</p></div>
     </div>
   </div>
 
