@@ -95,7 +95,7 @@
     </div>
     <div class="card">
       <h2>Categories We're Recruiting For</h2>
-      <p class="hint" style="margin-top:-6px;">The caller sees this list with the bounties. It's ordered by bounty, and the top three get a 🔥. Change an amount and it saves when you leave the box.</p>
+      <p class="hint" style="margin-top:-6px;">The caller sees this list with the bounties. It's ordered by bounty. Only the top three get a 🔥 and pay a bounty. Change an amount and it saves when you leave the box.</p>
       <div id="open-categories-list"><p class="empty-state">Loading…</p></div>
       <form id="add-category-form" style="display:flex; gap:8px; margin-top:12px;">
         <input type="text" id="new-category-name" placeholder="e.g. Landscaper" style="flex:1;">
@@ -706,7 +706,7 @@
     listEl.innerHTML = Seats.sortOpen(data).map((cat, i) => `
       <div style="display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--color-border);">
         <span style="flex:1;">${i < 3 ? '🔥 ' : ''}${i + 1}. ${Seats.esc(cat.name)}</span>
-        <label style="display:flex; align-items:center; gap:4px; margin:0;">$<input type="number" class="bounty-input" data-id="${cat.id}" value="${cat.bounty == null ? '' : Number(cat.bounty)}" min="0" step="1" style="width:90px; margin:0;" aria-label="Bounty for ${escapeAttr(cat.name)}"></label>
+        ${i < 3 ? `<label style="display:flex; align-items:center; gap:4px; margin:0;">$<input type="number" class="bounty-input" data-id="${cat.id}" value="${cat.bounty == null ? '' : Number(cat.bounty)}" min="0" step="1" style="width:90px; margin:0;" aria-label="Bounty for ${escapeAttr(cat.name)}"></label>` : '<span class="hint" style="margin:0;">No bounty</span>'}
         <button type="button" class="btn btn--outline btn--sm remove-category" data-id="${cat.id}">Remove</button>
       </div>
     `).join('');

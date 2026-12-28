@@ -103,7 +103,7 @@
   const money = (n) => (Number(n) > 0 ? `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '');
 
   function openChipsHtml(open) {
-    return sortOpen(open).map((o, i) => `<span class="open-category-chip">${i < 3 ? '🔥 ' : ''}${i + 1}. ${esc(o.name)}${money(o.bounty) ? ` <strong>${money(o.bounty)} bounty</strong>` : ''}</span>`).join('');
+    return sortOpen(open).map((o, i) => `<span class="open-category-chip">${i < 3 ? '🔥 ' : ''}${i + 1}. ${esc(o.name)}${i < 3 && money(o.bounty) ? ` <strong>${money(o.bounty)} bounty</strong>` : ''}</span>`).join('');
   }
 
   async function load(client) {
