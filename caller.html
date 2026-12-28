@@ -133,6 +133,10 @@
     <div class="tab-panel is-active" data-panel="queue">
       <div class="queue-toolbar">
         <div class="form-group">
+          <label for="queue-search">Search</label>
+          <input type="text" id="queue-search" placeholder="Name, business or phone">
+        </div>
+        <div class="form-group">
           <label for="queue-industry-filter">Industry</label>
           <select id="queue-industry-filter"><option value="">All Industries</option></select>
         </div>
@@ -674,6 +678,47 @@
 
   let queueRawData = [];
 
+  // Lists are drawn 50 cards at a time; drawing thousands at once froze the page.
+  const PAGE_SIZE = 50;
+  const lists = new Map(); // container -> { items, page, viewKey }
+
+  function showList(container, items, viewKey = '') {
+    const state = lists.get(container) || { page: 1, viewKey };
+    // A new search, filter or sort starts at page 1; a reload stays put.
+    if (state.viewKey !== viewKey) { state.viewKey = viewKey; state.page = 1; }
+    state.items = items;
+    lists.set(container, state);
+    drawPage(container);
+  }
+
+  function drawPage(container) {
+    const state = lists.get(container);
+    const total = state.items.length;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    state.page = Math.min(Math.max(1, state.page), pages);
+    const start = (state.page - 1) * PAGE_SIZE;
+    const btn = (to, label) => `<button type="button" class="btn btn--outline btn--sm" data-page="${to}" ${to < 1 || to > pages || to === state.page ? 'disabled' : ''}>${label}</button>`;
+    const pager = pages === 1 ? '' : `<div class="list-pager">
+      <span class="hint">${start + 1} to ${Math.min(start + PAGE_SIZE, total)} of ${total}</span>
+      ${btn(1, 'First')}${btn(state.page - 1, 'Previous')}
+      <span class="hint">Page ${state.page} of ${pages}</span>
+      ${btn(state.page + 1, 'Next')}${btn(pages, 'Last')}</div>`;
+    const cards = state.items.slice(start, start + PAGE_SIZE).map((c) => contactCardHtml(contactsById.get(c.id) || c)).join('');
+    container.innerHTML = pager + cards + pager;
+    wireContactCards(container);
+  }
+
+  function handlePagerClick(e) {
+    const btn = e.target.closest('.list-pager button[data-page]');
+    if (!btn) return;
+    const container = e.currentTarget;
+    lists.get(container).page = Number(btn.dataset.page);
+    drawPage(container);
+    container.closest('.card').scrollIntoView({ block: 'start' });
+  }
+  ['queue-container', 'followup-container', 'noshow-container'].forEach((id) =>
+    document.getElementById(id).addEventListener('click', handlePagerClick));
+
   function populateIndustryFilter(data) {
     const sel = document.getElementById('queue-industry-filter');
     const current = sel.value;
@@ -686,8 +731,13 @@
     const arr = [...data];
     const byName = (a, b) => (a.business_name || a.contact_name || '').localeCompare(b.business_name || b.contact_name || '');
     if (mode === 'seats') {
+      const ranks = new Map();
+      const rank = (c) => {
+        if (!ranks.has(c.industry)) ranks.set(c.industry, seatRank(c));
+        return ranks.get(c.industry);
+      };
       // Open seats first, ordinary prospects next, possible taken seats last; hot leads first within each.
-      arr.sort((a, b) => seatRank(a) - seatRank(b) || TEMPERATURE_ORDER.indexOf(a.lead_temperature) - TEMPERATURE_ORDER.indexOf(b.lead_temperature) || byName(a, b));
+      arr.sort((a, b) => rank(a) - rank(b) || TEMPERATURE_ORDER.indexOf(a.lead_temperature) - TEMPERATURE_ORDER.indexOf(b.lead_temperature) || byName(a, b));
     } else if (mode === 'temperature') {
       arr.sort((a, b) => TEMPERATURE_ORDER.indexOf(a.lead_temperature) - TEMPERATURE_ORDER.indexOf(b.lead_temperature));
     } else if (mode === 'status') {
@@ -709,7 +759,13 @@
     const industry = document.getElementById('queue-industry-filter').value;
     const status = document.getElementById('queue-status-filter').value;
     const sortMode = document.getElementById('queue-sort').value;
+    const query = document.getElementById('queue-search').value.trim().toLowerCase();
+    const digits = /^[\d\s().+-]+$/.test(query) ? query.replace(/\D/g, '') : '';
     let data = queueRawData;
+    if (query) {
+      data = data.filter((c) => `${c.business_name || ''} ${c.contact_name || ''}`.toLowerCase().includes(query)
+        || (digits && String(c.phone || '').replace(/\D/g, '').includes(digits)));
+    }
     if (industry) data = data.filter((c) => c.industry === industry);
     if (status) data = data.filter((c) => c.status === status);
     data = sortContacts(data, sortMode);
@@ -718,14 +774,18 @@
       queueContainer.innerHTML = '<p class="empty-state">No contacts match that filter.</p>';
       return;
     }
-    queueContainer.innerHTML = data.map(contactCardHtml).join('');
-    wireContactCards(queueContainer);
+    showList(queueContainer, data, JSON.stringify([query, industry, status, sortMode]));
   }
 
   populateStatusFilter();
   document.getElementById('queue-industry-filter').addEventListener('change', applyQueueFilterSort);
   document.getElementById('queue-status-filter').addEventListener('change', applyQueueFilterSort);
   document.getElementById('queue-sort').addEventListener('change', applyQueueFilterSort);
+  let searchTimer;
+  document.getElementById('queue-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyQueueFilterSort, 250);
+  });
 
   // Delegated (registered once here, not inside wireContactCards, which
   // runs on every re-render and would otherwise stack up a duplicate
@@ -838,8 +898,7 @@
     }
 
     data.forEach((c) => contactsById.set(c.id, c));
-    followupContainer.innerHTML = data.map(contactCardHtml).join('');
-    wireContactCards(followupContainer);
+    showList(followupContainer, data);
   }
 
   async function loadNoShowPool() {
@@ -864,8 +923,7 @@
 
     data.sort((a, b) => visitInfo.get(b.id).missed.meeting_date.localeCompare(visitInfo.get(a.id).missed.meeting_date));
     data.forEach((c) => contactsById.set(c.id, c));
-    container.innerHTML = data.map(contactCardHtml).join('');
-    wireContactCards(container);
+    showList(container, data);
   }
 
   // Visitor buttons live inside cards that get re-rendered constantly, so
