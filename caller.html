@@ -131,6 +131,15 @@
       <button type="button" class="tab-btn" data-tab="seats">Chapter Seats</button>
     </div>
     <div class="tab-panel is-active" data-panel="queue">
+      <div class="claim-box" id="claim-box" style="display:none;">
+        <div id="claim-status"></div>
+        <div class="claim-row">
+          <select id="claim-industry" aria-label="Industry to claim from"></select>
+          <button type="button" class="btn btn--primary btn--sm" id="claim-btn">Claim leads</button>
+          <button type="button" class="btn btn--outline btn--sm" id="release-btn">Give back uncalled leads</button>
+        </div>
+        <p class="error-msg" id="claim-error"></p>
+      </div>
       <div class="queue-toolbar">
         <div class="form-group">
           <label for="queue-search">Search</label>
@@ -842,7 +851,48 @@
     if (e.target.id === 'invite-modal') closeInviteModal();
   });
 
+  // New leads come from a shared pool. Claiming happens in the database, one
+  // request at a time, so two callers never get the same person.
+  async function loadClaimBox() {
+    const box = document.getElementById('claim-box');
+    const { data, error } = await client.rpc('lead_pool_summary');
+    if (error || !data || data.available === undefined) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    const room = Math.max(0, data.limit - data.holding);
+    document.getElementById('claim-status').innerHTML = `<strong>${data.available.toLocaleString()}</strong> leads waiting to be claimed. You have <strong>${data.holding}</strong> of ${data.limit} not yet called.`
+      + (room ? '' : ' Call some of these before claiming more.');
+    const select = document.getElementById('claim-industry');
+    const current = select.value;
+    select.innerHTML = '<option value="">Best leads from any industry</option>'
+      + data.industries.map((i) => `<option value="${escapeAttr(i.industry)}">${escapeAttr(i.industry)} (${i.count})</option>`).join('');
+    if (data.industries.some((i) => i.industry === current)) select.value = current;
+    const claim = document.getElementById('claim-btn');
+    claim.textContent = room ? `Claim up to ${room} leads` : 'Claim leads';
+    claim.disabled = !room || !data.available;
+    document.getElementById('release-btn').disabled = !data.holding;
+  }
+
+  async function runClaim(name, args, done) {
+    const errEl = document.getElementById('claim-error');
+    errEl.textContent = '';
+    document.getElementById('claim-btn').disabled = true;
+    document.getElementById('release-btn').disabled = true;
+    const { data, error } = await client.rpc(name, args);
+    if (error) errEl.textContent = error.message;
+    else Visits.toast(done(data));
+    await loadQueue();
+  }
+  document.getElementById('claim-btn').addEventListener('click', () => {
+    runClaim('claim_leads', { p_industry: document.getElementById('claim-industry').value || null },
+      (n) => `${n} new lead${n === 1 ? '' : 's'} added to your queue.`);
+  });
+  document.getElementById('release-btn').addEventListener('click', () => {
+    if (!confirm('Give back every lead you claimed and have not called? Another caller can then claim them.')) return;
+    runClaim('release_leads', {}, (n) => `${n} lead${n === 1 ? '' : 's'} returned to the pool.`);
+  });
+
   async function loadQueue() {
+    loadClaimBox();
     const [{ data, error }] = await Promise.all([
       fetchAllRows(() => client
         .from('contacts')
@@ -866,7 +916,7 @@
     populateIndustryFilter(queueRawData);
 
     if (!queueRawData.length) {
-      queueContainer.innerHTML = '<p class="empty-state">Nothing in your queue right now. Check back once new contacts are added.</p>';
+      queueContainer.innerHTML = '<p class="empty-state">Nothing in your queue yet. Click Claim leads above to get started.</p>';
       return;
     }
     applyQueueFilterSort();

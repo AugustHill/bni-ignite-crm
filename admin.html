@@ -611,7 +611,8 @@
   async function loadCallers() {
     const { data } = await client.from('profiles').select('*').eq('role', 'caller').order('full_name');
     callers = data || [];
-    const opts = callers.map((c) => `<option value="${c.id}">${c.full_name}</option>`).join('');
+    const opts = '<option value="pool">Unassigned (callers claim it)</option>'
+      + callers.map((c) => `<option value="${c.id}">${c.full_name}</option>`).join('');
     document.getElementById('c-assigned').innerHTML = opts;
     document.getElementById('bulk-assigned').innerHTML = opts;
   }
@@ -1573,7 +1574,7 @@
       industry: titleCase(document.getElementById('c-industry').value) || null,
       lead_temperature: document.getElementById('c-temperature').value,
       notes: document.getElementById('c-notes').value.trim() || null,
-      assigned_to: assigned,
+      assigned_to: assigned === 'pool' ? null : assigned,
     }).select().single();
     if (error) { errEl.textContent = error.message; return; }
     document.getElementById('add-contact-form').reset();
@@ -1656,7 +1657,7 @@
     const lines = document.getElementById('bulk-text').value.split('\n').map((l) => l.trim()).filter(Boolean);
     if (!lines.length) { errEl.textContent = 'Paste at least one line.'; return; }
 
-    const rows = parseContactRows(lines, (line) => line.split(',').map((p) => p.trim()), assigned);
+    const rows = parseContactRows(lines, (line) => line.split(',').map((p) => p.trim()), assigned === 'pool' ? null : assigned);
     if (!rows.length) { errEl.textContent = "Couldn't find any valid rows (need at least a business name and phone)."; return; }
 
     let split;
@@ -1922,7 +1923,7 @@
     document.getElementById('wizard-body').innerHTML = `
       <div class="form-group">
         <label for="wizard-assign-select">Assign all ${wizardState.contacts.length} contact(s) to</label>
-        <select id="wizard-assign-select"><option value="">Choose a caller…</option>${opts}</select>
+        <select id="wizard-assign-select"><option value="">Choose…</option><option value="pool" ${wizardState.assignedTo === 'pool' ? 'selected' : ''}>Unassigned (callers claim them)</option>${opts}</select>
       </div>
       <p class="error-msg" id="wizard-assign-error"></p>
       <div class="wizard-actions">
@@ -2029,7 +2030,7 @@
     try {
       split = splitDuplicates(wizardState.contacts, await loadExistingPhones());
     } catch (err) { errEl.textContent = err.message; return; }
-    const rows = split.keep.map((c) => ({ ...c, assigned_to: wizardState.assignedTo }));
+    const rows = split.keep.map((c) => ({ ...c, assigned_to: wizardState.assignedTo === 'pool' ? null : wizardState.assignedTo }));
     const skipped = split.dupes.length;
 
     if (!rows.length) { errEl.textContent = 'Nothing left to import, every row was a duplicate phone number.'; return; }
