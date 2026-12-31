@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reserve your seat | BNI Ignite, Palm Harbor</title>
+<meta name="description" content="Visit BNI Ignite on a Wednesday morning and pitch your business to a room full of business professionals. 7:30 to 9:00 AM in Palm Harbor.">
+<meta property="og:title" content="Visit BNI Ignite: reserve your seat">
+<meta property="og:description" content="Pitch your business to a room full of business professionals. Wednesdays, 7:30 to 9:00 AM in Palm Harbor.">
+<meta property="og:url" content="https://bniignite.netlify.app/visit">
+<style>
+  :root { --navy: #14213d; --red: #a50f2b; --red-dark: #7a0b20; --gold: #b9974f; --cream: #faf7f1; --ink: #1c2233; --muted: #636878; --line: #e4ddcd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--cream); color: var(--ink); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; }
+  header { background: var(--navy); color: #fff; text-align: center; padding: 30px 18px 26px; border-bottom: 3px solid var(--gold); }
+  .brand { margin: 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.28em; color: #e3cf9d; }
+  h1 { margin: 8px 0 8px; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(2rem, 7vw, 2.7rem); line-height: 1.1; }
+  header p.sub { margin: 0 auto; max-width: 430px; color: #e8eaf2; }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 22px 16px 44px; }
+  .facts { text-align: center; margin: 0 0 20px; font-size: 0.98rem; }
+  .facts strong { display: block; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 4px 16px rgba(20, 33, 61, 0.07); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { margin-bottom: 14px; }
+  label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 5px; }
+  label .opt { font-weight: 400; color: var(--muted); }
+  input, select { width: 100%; min-width: 0; font: inherit; color: var(--ink); background: #fff; border: 1px solid #cdc5b3; border-radius: 8px; padding: 11px 12px; }
+  input:focus, select:focus { outline: 3px solid rgba(20, 33, 61, 0.2); border-color: var(--navy); }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  button { width: 100%; font: inherit; font-weight: 700; font-size: 1.05rem; color: #fff; background: var(--red); border: 0; border-radius: 8px; padding: 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--red-dark); }
+  button:disabled { opacity: 0.65; cursor: default; }
+  .err { color: #a32018; background: #fbeae9; border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; font-size: 0.93rem; }
+  .err:empty { display: none; }
+  .done { text-align: center; }
+  .done h2 { margin: 0 0 8px; font-family: Georgia, serif; font-weight: 400; color: var(--navy); }
+  .foot { text-align: center; color: var(--muted); font-size: 0.86rem; margin-top: 18px; }
+  @media (max-width: 420px) { .row { grid-template-columns: 1fr; gap: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <p class="brand">BNI IGNITE</p>
+  <h1>Reserve your seat</h1>
+  <p class="sub">Pitch your business to a room full of business professionals. Bring your 30 second elevator pitch.</p>
+</header>
+<div class="wrap">
+  <p class="facts">
+    <strong>Wednesdays, 7:30 to 9:00 AM</strong>
+    Keller Williams Realty, 30522 US Highway 19 North, Suite 107, Palm Harbor, FL 34684
+  </p>
+
+  <div class="card">
+    <div id="form-view">
+      <form id="visit-form" novalidate>
+        <div class="field">
+          <label for="date">Which Wednesday?</label>
+          <select id="date" name="date" required><option value="">Loading dates…</option></select>
+        </div>
+        <div class="row">
+          <div class="field"><label for="first">First name</label><input id="first" name="first" maxlength="40" autocomplete="given-name" required></div>
+          <div class="field"><label for="last">Last name</label><input id="last" name="last" maxlength="40" autocomplete="family-name" required></div>
+        </div>
+        <div class="field"><label for="company">Business name</label><input id="company" name="company" maxlength="80" autocomplete="organization" required></div>
+        <div class="field"><label for="category">What do you do?</label><input id="category" name="category" maxlength="60" placeholder="For example: Roofing" required></div>
+        <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" maxlength="20" autocomplete="tel" required></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="120" autocomplete="email" required></div>
+        <div class="field"><label for="invitedBy">Who invited you? <span class="opt">(optional)</span></label><input id="invitedBy" name="invitedBy" maxlength="60"></div>
+        <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <button type="submit" id="submit">Reserve my seat</button>
+        <p class="err" id="err" role="alert"></p>
+      </form>
+    </div>
+    <div id="done-view" class="done" hidden></div>
+  </div>
+  <p class="foot">Free to visit. Questions? Text 727-732-3301.</p>
+</div>
+
+<script>
+  (function () {
+    const ENDPOINT = '/.netlify/functions/visit-signup';
+    const form = document.getElementById('visit-form');
+    const errEl = document.getElementById('err');
+    const btn = document.getElementById('submit');
+    const dateEl = document.getElementById('date');
+    const doneView = document.getElementById('done-view');
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const label = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+    async function loadDates() {
+      try {
+        const res = await fetch(ENDPOINT);
+        const { dates } = await res.json();
+        dateEl.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(label(d))}</option>`).join('');
+        const wanted = new URLSearchParams(location.search).get('date');
+        if (dates.includes(wanted)) dateEl.value = wanted;
+      } catch (e) {
+        dateEl.innerHTML = '<option value="">Dates unavailable</option>';
+        errEl.textContent = "The dates didn't load. Please refresh the page, or text 727-732-3301.";
+      }
+    }
+    loadDates();
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const data = {};
+      new FormData(form).forEach((value, key) => { data[key] = String(value).trim(); });
+      const missing = ['date', 'first', 'last', 'company', 'category', 'phone', 'email'].find((k) => !data[k]);
+      if (missing) { errEl.textContent = 'Please fill in every box except the optional one.'; form.elements[missing].focus(); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Saving your seat…';
+      try {
+        const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const out = await res.json();
+        if (!res.ok || !out.ok) throw new Error(out.error || 'Something went wrong. Please try again.');
+        doneView.innerHTML = `
+          <h2>${out.moved ? 'Your date is changed' : "You're on the list"}, ${esc(data.first)}.</h2>
+          <p><strong>${esc(label(data.date))}</strong><br>7:30 to 9:00 AM. Please arrive around 7:15.</p>
+          <p>${out.emailed ? 'We sent the details to <strong>' + esc(data.email) + '</strong>.' : "Your seat is saved. The confirmation email didn't go out, so please keep this date."}</p>
+          <p>Bring your business cards and your 30 second pitch.</p>`;
+        document.getElementById('form-view').hidden = true;
+        doneView.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        errEl.textContent = err instanceof SyntaxError || err instanceof TypeError
+          ? "That didn't go through. Please check your connection and try again." : err.message;
+        btn.disabled = false;
+        btn.textContent = 'Reserve my seat';
+      }
+    });
+  })();
+</script>
+</body>
+</html>

@@ -2237,7 +2237,7 @@
         <td>${Visits.esc(r.first_name)}${r.last_name ? ' ' + Visits.esc(r.last_name) : ''}<div class="hint" style="margin:0;">${Visits.esc(r.email)}${r.phone ? ' | ' + Visits.esc(r.phone) : ''}</div></td>
         <td>${Visits.esc(r.company)}${r.category ? `<div class="hint" style="margin:0;">${Visits.esc(r.category)}</div>` : ''}</td>
         <td><span class="badge ${statusClass[r.status]}">${statusLabel[r.status]}</span>${past ? '<div class="hint" style="margin:2px 0 0;color:var(--color-danger);">Needs attendance marked</div>' : ''}</td>
-        <td>${Visits.esc(r.registered_by_name)}</td>
+        <td>${r.registered_by || r.registered_by_name ? Visits.esc(r.registered_by_name) : 'Signed up online'}</td>
         <td>${Visits.emailChipsHtml(r.emails, r.id)}</td>
         <td style="white-space:normal;">${actions}</td>
       </tr>`;

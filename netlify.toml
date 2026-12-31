@@ -17,3 +17,9 @@
   from = "/party"
   to = "/party.html"
   status = 200
+
+# Public visitor sign-up page (bniignite.netlify.app/visit).
+[[redirects]]
+  from = "/visit"
+  to = "/visit.html"
+  status = 200

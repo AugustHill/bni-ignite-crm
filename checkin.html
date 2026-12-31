@@ -49,7 +49,7 @@
     const contact = [r.phone ? `<a href="tel:${esc(String(r.phone).replace(/[^0-9+]/g, ''))}">${esc(r.phone)}</a>` : '', r.email ? esc(r.email) : ''].filter(Boolean).join(' · ');
     return `<div class="checkin-card" data-id="${esc(r.id)}">
       <h3>${esc(name)}</h3>
-      <p class="checkin-meta">${meta || 'No company listed'}${contact ? `<br>${contact}` : ''}${r.registered_by_name ? `<br>Invited by ${esc(r.registered_by_name)}` : ''}</p>
+      <p class="checkin-meta">${meta || 'No company listed'}${contact ? `<br>${contact}` : ''}${r.registered_by_name ? `<br>Invited by ${esc(r.registered_by_name)}` : (r.registered_by ? '' : '<br>Signed up online')}</p>
       <div class="checkin-actions">
         <button type="button" class="btn btn--primary" data-act="attended" data-id="${esc(r.id)}">Attended</button>
         <button type="button" class="btn btn--outline" data-act="no_show" data-id="${esc(r.id)}">No-show</button>
