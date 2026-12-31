@@ -244,6 +244,13 @@ function firstName(reg) {
   return reg.first_name || 'there';
 }
 
+// The public sign-up page, for guests to pass along. With a date, it opens
+// with that Wednesday already picked.
+const signUpUrl = (iso) => `https://bniignite.netlify.app/visit${iso ? `?date=${iso}` : ''}`;
+const SHARE_LINE = 'Know a business owner who should be in the room? Send them this link and they can reserve their own seat:';
+const shareHtml = (iso) => H('Bring a friend') + P(`${SHARE_LINE}<br><a href="${esc(signUpUrl(iso))}" style="color:${BRAND};font-weight:bold;">${esc(signUpUrl(iso))}</a>`);
+const shareText = (iso) => `BRING A FRIEND\n${SHARE_LINE}\n${signUpUrl(iso)}`;
+
 // ---------- the five emails ----------
 
 // Returns { subject, html, text, ics?, bcc } where bcc says whether the staff
@@ -253,14 +260,17 @@ function buildEmail(kind, reg, nowMs, invited) {
   const name = esc(firstName(reg));
 
   if (kind === 'welcome') {
+    // Guests who used the public page signed themselves up.
+    const thanks = `Thank you for ${reg.registered_by ? 'agreeing' : 'signing up'} to visit BNI Ignite! We are excited to have you join us as our guest.`;
     const subject = `You're Registered to Visit BNI Ignite on ${fmtShort(reg.meeting_date)}`;
     const html = layout(`Your visit is set for ${fmtShort(reg.meeting_date)} at ${MEETING.timeLabel}.`,
       P(`Hi ${name},`)
-      + P('Thank you for agreeing to visit BNI Ignite! We are excited to have you join us as our guest.')
+      + P(thanks)
       + H('Your visit')
       + detailsTableHtml(reg)
       + calendarBlockHtml(reg, invited)
       + questionsHtml()
+      + shareHtml(reg.meeting_date)
       + H('What is BNI?')
       + P(esc(ABOUT_BNI))
       + H('How the meeting works')
@@ -270,10 +280,11 @@ function buildEmail(kind, reg, nowMs, invited) {
       + signatureHtml(reg));
     const text = [
       `Hi ${firstName(reg)},`, '',
-      'Thank you for agreeing to visit BNI Ignite! We are excited to have you join us as our guest.', '',
+      thanks, '',
       'YOUR VISIT', detailsText(reg), '',
       calendarBlockText(reg, invited), '',
       questionsText(), '',
+      shareText(reg.meeting_date), '',
       'WHAT IS BNI?', ABOUT_BNI, '',
       'HOW THE MEETING WORKS', ...HOW_IT_WORKS.map((s) => `- ${s}`), '',
       'Please bring plenty of business cards, as we are eager to network with you.', '',
@@ -355,12 +366,14 @@ function buildEmail(kind, reg, nowMs, invited) {
       + P('If you would like to learn more about membership, or find out whether your profession is open in our chapter (each chapter has one member per profession), '
         + `just reply to this email or text <strong>${MEETING.textNumber}</strong>. We would be glad to talk through next steps with you.`)
       + P('Thanks again for spending your morning with us!')
+      + shareHtml()
       + signatureHtml(reg));
     const text = [
       `Hi ${firstName(reg)},`, '',
       `Thank you for visiting BNI Ignite on ${fmtLong(reg.meeting_date)}. It was a pleasure having you, and we hope you enjoyed seeing how our chapter works and meeting our members.`, '',
       `If you would like to learn more about membership, or find out whether your profession is open in our chapter (each chapter has one member per profession), just reply to this email or text ${MEETING.textNumber}. We would be glad to talk through next steps with you.`, '',
       'Thanks again for spending your morning with us!', '',
+      shareText(), '',
       signatureText(reg),
     ].join('\n');
     return { subject, html, text, bcc: true };
