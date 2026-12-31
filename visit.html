@@ -46,7 +46,7 @@
 </header>
 <div class="wrap">
   <p class="facts">
-    <strong>Wednesdays, 7:30 to 9:00 AM</strong>
+    <strong id="when" data-date="">Wednesdays, 7:30 to 9:00 AM</strong>
     Keller Williams Realty, 30522 US Highway 19 North, Suite 107, Palm Harbor, FL 34684
   </p>
 
@@ -93,12 +93,18 @@
         const { dates } = await res.json();
         dateEl.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(label(d))}</option>`).join('');
         const wanted = new URLSearchParams(location.search).get('date');
-        if (dates.includes(wanted)) dateEl.value = wanted;
+        const pick = dates.includes(wanted) ? wanted : document.getElementById('when').dataset.date;
+        if (dates.includes(pick)) dateEl.value = pick;
+        showDate();
       } catch (e) {
         dateEl.innerHTML = '<option value="">Dates unavailable</option>';
         errEl.textContent = "The dates didn't load. Please refresh the page, or text 727-732-3301.";
       }
     }
+    function showDate() {
+      if (dateEl.value) document.getElementById('when').textContent = label(dateEl.value) + ', 7:30 to 9:00 AM';
+    }
+    dateEl.addEventListener('change', showDate);
     loadDates();
 
     form.addEventListener('submit', async (e) => {
