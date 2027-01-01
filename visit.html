@@ -87,11 +87,17 @@
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const label = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
+    const VISITOR_DAYS = ['2027-01-13', '2027-02-03', '2027-03-17', '2027-04-21', '2027-05-19', '2027-06-16',
+      '2027-07-21', '2027-08-18', '2027-09-15', '2027-10-20', '2027-11-17', '2027-12-15'];
+    // No weekday here (the box already asks "Which Wednesday?"), so the label fits on a phone.
+    const optionLabel = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      + (VISITOR_DAYS.includes(iso) ? ' (Visitor Day)' : '');
+
     async function loadDates() {
       try {
         const res = await fetch(ENDPOINT);
         const { dates } = await res.json();
-        dateEl.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(label(d))}</option>`).join('');
+        dateEl.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(optionLabel(d))}</option>`).join('');
         const wanted = new URLSearchParams(location.search).get('date');
         const pick = dates.includes(wanted) ? wanted : document.getElementById('when').dataset.date;
         if (dates.includes(pick)) dateEl.value = pick;
